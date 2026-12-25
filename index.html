@@ -1,0 +1,2125 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <!-- 行動裝置自適應，允許高齡者手勢放大檢視 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>看圖聽價 — 超高齡無障礙回收語音圖卡原型</title>
+
+  <!-- 載入 Tailwind CSS 與清晰粗黑繁體字型（離線時自動退回系統黑體） -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@700;800;900&family=Noto+Sans+TC:wght@700;900&display=swap" rel="stylesheet" />
+
+  <script>
+    // 設計系統色票：針對高齡老花、白內障與戶外陽光反光強化明度對比
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#FFFDF7',       // 溫潤米白底（高對比且比死白柔和防眩光）
+            'paper-bar': '#F2ECDD',
+            ink: '#111411',         // 極深炭黑主色（與米白對比度 > 18:1）
+            'ok-green': '#0B5D2B',  // 深森林綠（室外強光仍清晰）
+            'ok-bg': '#EBF9F0',
+            'warn-yellow': '#FFD21E',// 高彩醒目黃（配純黑字）
+            'warn-dark': '#92400E',
+            'warn-bg': '#FFF8DC',
+            'no-red': '#A41111',    // 飽滿深紅
+            'no-bg': '#FDECEC',
+            'lang-zh': '#173E8F',   // 國語按鈕識別色（沉穩深藍）
+            'lang-nan': '#B45309',  // 臺語按鈕識別色（溫暖深琥珀）
+          },
+          fontFamily: {
+            sans: ['"Noto Sans TC"', '"Inter"', '"PingFang TC"', '"Microsoft JhengHei"', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* 基礎無障礙設定：取消點擊灰塊、保持邊框與排版清晰 */
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #EAE3D5;
+      color: #111411;
+      font-family: "Noto Sans TC", "Inter", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* CSS 變數驅動主題（米白高對比 vs 純黑黃字白內障模式）與字級倍率 */
+    :root {
+      --ui-bg: #FFFDF7;
+      --ui-bar: #EFE8D7;
+      --ui-card: #FFFFFF;
+      --ui-ink: #111411;
+      --ui-ink-sub: #323833;
+      --ui-border: #111411;
+      --ui-ok: #0B5D2B;
+      --ui-ok-bg: #EBF9F0;
+      --ui-no: #A41111;
+      --ui-no-bg: #FDECEC;
+      --ui-warn: #92400E;
+      --ui-warn-btn: #FFD21E;
+      --ui-warn-bg: #FFF8DC;
+      --ui-shadow: #111411;
+      --ui-font-scale: 1;
+    }
+
+    /* 純黑高對比模式（專為白內障、畏光、戶外強眩光族群設計） */
+    .hc-dark {
+      --ui-bg: #000000;
+      --ui-bar: #121212;
+      --ui-card: #0E0E0E;
+      --ui-ink: #FFFFFF;
+      --ui-ink-sub: #FFE600;
+      --ui-border: #FFE600;
+      --ui-ok: #22C55E;
+      --ui-ok-bg: #052E16;
+      --ui-no: #FF4D4D;
+      --ui-no-bg: #350606;
+      --ui-warn: #FFE600;
+      --ui-warn-btn: #FFE600;
+      --ui-warn-bg: #2E2400;
+      --ui-shadow: #FFE600;
+    }
+
+    /* 實體家電按鍵感：厚邊框 + 硬陰影 + 按下明顯沉降，讓長輩知道「我有按到了」 */
+    .tactile-btn {
+      border: 4px solid var(--ui-border);
+      box-shadow: 0 6px 0 var(--ui-shadow);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+    }
+    .tactile-btn:active {
+      transform: translateY(5px);
+      box-shadow: 0 1px 0 var(--ui-shadow) !important;
+    }
+    .tactile-btn-green {
+      border: 4px solid var(--ui-ok);
+      box-shadow: 0 6px 0 var(--ui-ok);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .tactile-btn-green:active {
+      transform: translateY(5px);
+      box-shadow: 0 1px 0 var(--ui-ok) !important;
+    }
+    .tactile-btn-red {
+      border: 4px solid var(--ui-no);
+      box-shadow: 0 6px 0 var(--ui-no);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .tactile-btn-red:active {
+      transform: translateY(5px);
+      box-shadow: 0 1px 0 var(--ui-no) !important;
+    }
+    .tactile-btn-amber {
+      border: 4px solid var(--ui-warn);
+      box-shadow: 0 6px 0 var(--ui-warn);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .tactile-btn-amber:active {
+      transform: translateY(5px);
+      box-shadow: 0 1px 0 var(--ui-warn) !important;
+    }
+
+    /* 手機視窗：小螢幕滿版流暢，桌面螢幕為 412×860 模擬高齡大螢幕實機 */
+    .app-viewport {
+      width: 100%;
+      min-height: 100dvh;
+      background-color: var(--ui-bg);
+      color: var(--ui-ink);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    @media (min-width: 1024px) {
+      .phone-frame {
+        width: 412px;
+        height: 860px;
+        min-height: 860px;
+        max-height: 860px;
+        border-radius: 38px;
+        overflow: hidden;
+        background-color: var(--ui-bg);
+        color: var(--ui-ink);
+        flex-shrink: 0;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+      }
+      .phone-shadow-dark {
+        box-shadow: 0 24px 60px -15px rgba(17, 20, 17, 0.35), 0 0 0 11px #191C19, 0 0 0 13px #444944;
+      }
+      .phone-shadow-flat {
+        box-shadow: 0 10px 30px -10px rgba(17, 20, 17, 0.2), 0 0 0 3px #111411;
+      }
+      .phone-frame .inner-scroll {
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #9CA3AF transparent;
+      }
+      .phone-frame .inner-scroll::-webkit-scrollbar {
+        width: 6px;
+      }
+      .phone-frame .inner-scroll::-webkit-scrollbar-thumb {
+        background-color: #9CA3AF;
+        border-radius: 99px;
+      }
+    }
+
+    /* 播報中大喇叭呼吸外框（給耳朵聽不清楚的長者強烈視覺確認） */
+    @keyframes loud-pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255, 210, 30, 0.85); }
+      50% { box-shadow: 0 0 0 12px rgba(255, 210, 30, 0); }
+    }
+    .speaking-glow {
+      animation: loud-pulse 1.1s ease-in-out infinite;
+    }
+
+    /* 語音波形跳動條 */
+    @keyframes wave-bounce {
+      0%, 100% { height: 22%; }
+      50% { height: 100%; }
+    }
+    .speaking .w1 { animation: wave-bounce 0.48s ease-in-out infinite 0s; }
+    .speaking .w2 { animation: wave-bounce 0.48s ease-in-out infinite 0.12s; }
+    .speaking .w3 { animation: wave-bounce 0.48s ease-in-out infinite 0.24s; }
+    .speaking .w4 { animation: wave-bounce 0.48s ease-in-out infinite 0.08s; }
+
+    /* 硬幣陰影與清晰外輪廓 */
+    .coin-svg {
+      filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.28));
+    }
+
+    /* 視力退化模擬（僅作用於手機畫面內容本身，方便評審體驗） */
+    .vision-sim-wrap {
+      transition: filter 0.2s ease;
+    }
+
+    /* 純淨截圖模式：隱藏桌面頂列與側邊工具欄 */
+    body.screenshot-mode {
+      background-color: #FAF6EE !important;
+    }
+    body.screenshot-mode #studio-header,
+    body.screenshot-mode #side-panel {
+      display: none !important;
+    }
+    body.screenshot-mode #main-stage {
+      padding: 20px 16px !important;
+      justify-content: center !important;
+      align-items: center !important;
+      min-height: 100vh !important;
+    }
+    body.screenshot-mode #exit-screenshot-btn {
+      display: flex !important;
+    }
+
+    /* 雙機並排截圖舞台 */
+    .dual-stage {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 28px;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media print {
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      #studio-header, #side-panel, #exit-screenshot-btn { display: none !important; }
+    }
+  </style>
+</head>
+
+<body class="text-ink">
+  <!-- 全域共用 SVG 漸層定義（台灣真實硬幣幣色與物件材質，避免雙機並排 ID 重複） -->
+  <svg width="0" height="0" style="position:absolute;overflow:hidden;" aria-hidden="true">
+    <defs>
+      <!-- 50 元硬幣：金色／鋁青銅色 (真實直徑 28mm) -->
+      <radialGradient id="c50" cx="35%" cy="30%" r="72%">
+        <stop offset="0%" stop-color="#FFFBEB" />
+        <stop offset="38%" stop-color="#F59E0B" />
+        <stop offset="80%" stop-color="#B45309" />
+        <stop offset="100%" stop-color="#78350F" />
+      </radialGradient>
+      <!-- 10 元硬幣：大銀色 (真實直徑 26mm) -->
+      <radialGradient id="c10" cx="35%" cy="30%" r="72%">
+        <stop offset="0%" stop-color="#FFFFFF" />
+        <stop offset="45%" stop-color="#E2E8F0" />
+        <stop offset="85%" stop-color="#94A3B8" />
+        <stop offset="100%" stop-color="#475569" />
+      </radialGradient>
+      <!-- 5 元硬幣：小銀色 (真實直徑 22mm) -->
+      <radialGradient id="c5" cx="35%" cy="30%" r="72%">
+        <stop offset="0%" stop-color="#F8FAFC" />
+        <stop offset="50%" stop-color="#CBD5E1" />
+        <stop offset="85%" stop-color="#64748B" />
+        <stop offset="100%" stop-color="#334155" />
+      </radialGradient>
+      <!-- 1 元硬幣：紅銅色 (真實直徑 20mm) -->
+      <radialGradient id="c1" cx="35%" cy="30%" r="72%">
+        <stop offset="0%" stop-color="#FFEDD5" />
+        <stop offset="40%" stop-color="#EA580C" />
+        <stop offset="80%" stop-color="#9A3412" />
+        <stop offset="100%" stop-color="#5B1E0B" />
+      </radialGradient>
+      <linearGradient id="boxGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#E3B986" />
+        <stop offset="100%" stop-color="#B07A48" />
+      </linearGradient>
+      <linearGradient id="petGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#BAE6FD" stop-opacity="0.82" />
+        <stop offset="35%" stop-color="#F0F9FF" stop-opacity="0.96" />
+        <stop offset="70%" stop-color="#7DD3FC" stop-opacity="0.78" />
+        <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.88" />
+      </linearGradient>
+      <linearGradient id="steelGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#475569" />
+        <stop offset="30%" stop-color="#F1F5F9" />
+        <stop offset="65%" stop-color="#94A3B8" />
+        <stop offset="100%" stop-color="#1E293B" />
+      </linearGradient>
+      <linearGradient id="aluGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#0F766E" />
+        <stop offset="32%" stop-color="#5EEAD4" />
+        <stop offset="65%" stop-color="#0D9488" />
+        <stop offset="100%" stop-color="#115E59" />
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <!-- 純淨截圖模式返回鈕 -->
+  <button
+    id="exit-screenshot-btn"
+    type="button"
+    class="hidden fixed top-4 right-4 z-50 items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-black text-white shadow-xl"
+  >
+    <span>退出純淨截圖</span>
+    <span class="rounded bg-white/20 px-1.5 py-0.5 text-xs">Esc</span>
+  </button>
+
+  <!-- 桌面端工作列（手機完全隱藏，避免干擾長者操作畫面） -->
+  <header id="studio-header" class="hidden lg:flex items-center justify-between border-b-2 border-stone-300 bg-[#F4EFE4] px-6 py-3 sticky top-0 z-30">
+    <div class="flex items-center gap-3">
+      <span class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-ok-green text-white font-black text-xl shadow">聽</span>
+      <div>
+        <h1 class="text-base font-black text-ink leading-tight">看圖聽價 — 超高齡無障礙改版原型</h1>
+        <p class="text-xs font-bold text-stone-600">針對視力模糊、聽力退化、數位陌生設計｜免語言視覺優先 × 華臺可抽換音檔包</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <div class="inline-flex rounded-xl bg-stone-200 p-1 text-xs font-black" role="tablist">
+        <button data-mode="single" class="mode-btn rounded-lg px-3 py-1.5 bg-white text-ink shadow-sm">單機互動</button>
+        <button data-mode="dual" class="mode-btn rounded-lg px-3 py-1.5 text-stone-600 hover:text-ink">雙機對照截圖</button>
+        <button data-mode="card" class="mode-btn rounded-lg px-3 py-1.5 text-stone-600 hover:text-ink">推車 A5 圖卡</button>
+      </div>
+      <button id="toggle-frame-style" type="button" class="rounded-xl border-2 border-stone-300 bg-white px-3 py-1.5 text-xs font-black hover:bg-stone-50">外框：黑框實機</button>
+      <button id="enter-screenshot-btn" type="button" class="rounded-xl bg-ink px-3.5 py-1.5 text-xs font-black text-white hover:bg-stone-800 flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="12" r="3.5"/></svg>
+        純淨截圖
+      </button>
+    </div>
+  </header>
+
+  <!-- 主版面 -->
+  <div id="main-stage" class="flex flex-col lg:flex-row lg:items-start lg:justify-center lg:gap-8 lg:px-6 lg:py-7 min-h-screen">
+
+    <!-- 手機原型主舞台 -->
+    <div id="stage-content" class="w-full lg:w-auto flex flex-col items-center justify-center"></div>
+
+    <!-- 右側：評審檢視、長者視力模擬器與音檔工具面板（絕不擠進長者手機畫面） -->
+    <aside id="side-panel" class="hidden lg:flex w-[410px] flex-col gap-4 shrink-0">
+
+      <!-- 1. 長者感官與無障礙模擬控制卡（亮點展示功能） -->
+      <section class="rounded-2xl border-2 border-stone-800 bg-white p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-black text-ink">長者適配與視力退化模擬器</h2>
+          <span class="rounded-full bg-amber-100 border border-amber-400 px-2 py-0.5 text-[11px] font-black text-amber-900">評審實測用</span>
+        </div>
+        <p class="text-[11px] text-stone-600 leading-relaxed mb-3">
+          拉動下方滑桿模擬老花與白內障模糊視線，檢驗<strong>粗框、大字、形狀徽章與真實硬幣色差</strong>是否依然可辨識。
+        </p>
+
+        <!-- 視力模糊滑桿 -->
+        <div class="rounded-xl bg-stone-100 border border-stone-300 p-3 mb-3">
+          <div class="flex items-center justify-between text-xs font-black mb-1.5">
+            <span>視力模糊模擬</span>
+            <span id="blur-label" class="text-ok-green">清楚（0px）</span>
+          </div>
+          <input id="blur-slider" type="range" min="0" max="5" step="0.5" value="0" class="w-full accent-ink cursor-pointer" />
+          <div class="flex justify-between text-[10px] font-bold text-stone-500 mt-1">
+            <span>正常視力</span>
+            <span>老花 / 輕度模糊</span>
+            <span>重度退化</span>
+          </div>
+        </div>
+
+        <!-- 排版 / 主題 / 字級控制 -->
+        <div class="grid grid-cols-2 gap-2 text-xs font-black mb-2">
+          <button id="btn-grid-mode" type="button" class="rounded-xl border-2 border-ink bg-amber-50 px-2.5 py-2 text-left hover:bg-amber-100 transition">
+            <span class="block text-[10px] text-stone-600">首頁排版</span>
+            <span id="lbl-grid-mode">標準 2×4 全覽</span>
+          </button>
+          <button id="btn-theme-mode" type="button" class="rounded-xl border-2 border-ink bg-stone-900 text-yellow-300 px-2.5 py-2 text-left hover:opacity-90 transition">
+            <span class="block text-[10px] text-stone-300">戶外／白內障對比</span>
+            <span id="lbl-theme-mode">米白高對比</span>
+          </button>
+          <button id="btn-font-scale" type="button" class="rounded-xl border-2 border-stone-400 bg-white px-2.5 py-2 text-left hover:bg-stone-50 transition">
+            <span class="block text-[10px] text-stone-500">字級大小</span>
+            <span id="lbl-font-scale">特大（預設 100%）</span>
+          </button>
+          <button id="btn-judge-note" type="button" class="rounded-xl border-2 border-stone-400 bg-white px-2.5 py-2 text-left hover:bg-stone-50 transition">
+            <span class="block text-[10px] text-stone-500">看板截圖來源標</span>
+            <span id="lbl-judge-note">關閉（長者純淨）</span>
+          </button>
+        </div>
+
+        <div class="rounded-xl bg-emerald-50 border border-emerald-300 p-2 text-[11px] text-emerald-950 leading-relaxed">
+          <strong>這次已修正的 4 大長者痛點：</strong>
+          最小字級拉升至 <strong>18–20px+</strong>、品名放大至 <strong>26px+</strong>、重聽改配<strong>黑底黃字超大逐段字幕＋手機震動</strong>、移除所有角落小箭頭與設定雜訊。
+        </div>
+      </section>
+
+      <!-- 2. 工具頁籤：快速截圖 / 跨語言音檔包 / 單價 JSON -->
+      <section class="rounded-2xl border-2 border-stone-300 bg-white p-4 shadow-sm">
+        <div class="flex border-b-2 border-stone-200 text-xs font-black mb-3">
+          <button data-tab="jump" class="panel-tab flex-1 pb-2 border-b-[3px] border-ok-green text-ok-green">快速截圖</button>
+          <button data-tab="audio" class="panel-tab flex-1 pb-2 border-b-[3px] border-transparent text-stone-500 hover:text-ink">雙語音檔包</button>
+          <button data-tab="json" class="panel-tab flex-1 pb-2 border-b-[3px] border-transparent text-stone-500 hover:text-ink">單價 JSON</button>
+        </div>
+
+        <!-- Tab 1: 快速跳轉 -->
+        <div id="tab-jump" class="panel-tab-content">
+          <div class="grid grid-cols-2 gap-1.5 mb-3" id="quick-jump-grid"></div>
+          <div class="flex gap-2 text-xs font-bold">
+            <label class="flex-1 flex items-center gap-2 rounded-xl border border-stone-300 bg-stone-50 px-2.5 py-2 cursor-pointer">
+              <input id="opt-earcon" type="checkbox" checked class="h-4 w-4 accent-ok-green" />
+              <span>按鍵提示音</span>
+            </label>
+            <label class="flex-1 flex items-center gap-2 rounded-xl border border-stone-300 bg-stone-50 px-2.5 py-2 cursor-pointer">
+              <input id="opt-tts" type="checkbox" class="h-4 w-4 accent-ok-green" />
+              <span>國語試讀備援</span>
+            </label>
+          </div>
+          <p class="mt-2.5 text-[11px] text-stone-600 leading-relaxed">
+            欲換成街頭實拍照片，只需在原始碼 <code class="bg-stone-100 px-1 rounded">ITEMS_DATA</code> 填入 <code class="bg-stone-100 px-1 rounded">imgSrc: 'images/xxx.jpg'</code>，載入失敗時會自動退回粗線條高對比 SVG。
+          </p>
+        </div>
+
+        <!-- Tab 2: 可抽換多語音檔包（華語 / 臺語 + 客語 / 越南語擴充欄位） -->
+        <div id="tab-audio" class="panel-tab-content hidden">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="inline-flex rounded-lg bg-stone-200 p-0.5 text-[11px] font-black">
+              <button data-pack="zh" class="pack-btn rounded-md px-2.5 py-1 bg-lang-zh text-white">華語 zh/</button>
+              <button data-pack="nan" class="pack-btn rounded-md px-2.5 py-1 text-stone-600">臺語 nan/</button>
+            </div>
+            <span id="audio-engine-badge" class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-900">超大字幕模擬中</span>
+          </div>
+          <p class="text-[11px] text-stone-600 mb-2 leading-relaxed">
+            數字已依 SuíSiann 規則改寫成照念法漢字（如十八、五十），可暫掛本機 <code class="bg-stone-100 px-1 rounded">.mp3</code> 測試；實機支援慢速（0.78×）與音軌增益放大。未來可直接補入 <code class="bg-stone-100 px-1 rounded">audio/hak/</code>（客語）、<code class="bg-stone-100 px-1 rounded">audio/vi/</code>（越南語）。
+          </p>
+          <div id="audio-list-container" class="max-h-[300px] overflow-y-auto space-y-2 pr-1"></div>
+          <button id="copy-audio-paths-btn" type="button" class="mt-2 w-full rounded-xl border-2 border-stone-300 bg-stone-50 py-1.5 text-xs font-black hover:bg-stone-100">複製當前語系 12 支讀稿清單</button>
+        </div>
+
+        <!-- Tab 3: JSON 單價調整 -->
+        <div id="tab-json" class="panel-tab-content hidden">
+          <p class="text-[11px] text-stone-600 mb-2">志工更新單一設定檔，畫面上的台灣真實色差硬幣組合即刻重算：</p>
+          <div id="price-editor-rows" class="space-y-2 mb-3"></div>
+          <div class="flex gap-2 mb-2">
+            <button id="reset-prices-btn" type="button" class="flex-1 rounded-xl border-2 border-stone-300 bg-white py-1.5 text-xs font-black hover:bg-stone-50">還原預設</button>
+            <button id="copy-json-btn" type="button" class="flex-1 rounded-xl bg-ink py-1.5 text-xs font-black text-white hover:bg-stone-800">複製 JSON</button>
+          </div>
+          <pre id="json-preview" class="max-h-32 overflow-auto rounded-xl bg-stone-900 p-2.5 text-[10px] text-emerald-300 font-mono"></pre>
+        </div>
+      </section>
+
+      <!-- 誠實資料聲明 -->
+      <section class="rounded-2xl border border-stone-300 bg-[#F6F1E6] p-3 text-[11px] text-stone-700 leading-relaxed">
+        <div class="font-black text-ink mb-1">數據邊界與語言設計說明</div>
+        <ul class="list-disc pl-4 space-y-0.5">
+          <li>紙箱（1.8 元/kg）、寶特瓶（2 元/kg）引自公視《我們的島》2025 年 4 月案例；鐵罐、鋁罐與滿袋重為示意假設值，試行前須現場秤重校準。</li>
+          <li>公開調查未揭露拾荒者母語分布，因此介面採<strong>免語言視覺優先</strong>，語音示範<strong>華語＋臺語</strong>雙軌抽換架構。</li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+
+  <!-- 手機版隱藏輔助抽屜（僅從長者主畫面不會誤觸的小入口，給陪同家人／評審測試高對比與 2×2） -->
+  <div id="mobile-drawer" class="hidden fixed inset-0 z-50 bg-black/65 flex items-end lg:hidden">
+    <div class="w-full max-h-[85dvh] rounded-t-3xl bg-[#FFFDF7] text-[#111411] p-5 overflow-y-auto border-t-4 border-[#111411]">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-xl font-black">字級・對比・協助設定</h3>
+        <button id="close-mobile-drawer" type="button" class="tactile-btn rounded-xl bg-warn-yellow px-4 py-2 text-lg font-black">關閉</button>
+      </div>
+      <div class="grid grid-cols-1 gap-3 mb-4">
+        <button id="m-btn-grid" type="button" class="tactile-btn rounded-2xl bg-white px-4 py-3 text-xl font-black text-left">首頁改為：特大 2×2 分頁</button>
+        <button id="m-btn-theme" type="button" class="tactile-btn rounded-2xl bg-black text-yellow-300 px-4 py-3 text-xl font-black text-left">切換：純黑黃字高對比</button>
+        <button id="m-btn-card" type="button" class="tactile-btn-green rounded-2xl bg-ok-bg text-ok-green px-4 py-3 text-xl font-black text-left">看推車 A5 防水雙面圖卡</button>
+        <label class="flex items-center justify-between rounded-2xl border-4 border-ink bg-white px-4 py-3 text-xl font-black">
+          <span>國語試讀備援（缺音檔時）</span>
+          <input id="m-opt-tts" type="checkbox" class="h-7 w-7 accent-ok-green" />
+        </label>
+        <label class="flex items-center justify-between rounded-2xl border-4 border-ink bg-white px-4 py-3 text-xl font-black">
+          <span>顯示來源審查標</span>
+          <input id="m-opt-note" type="checkbox" class="h-7 w-7 accent-ok-green" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- 非阻擋式大字輕提示框（不使用 alert） -->
+  <div id="toast-box" class="pointer-events-none fixed top-5 left-1/2 -translate-x-1/2 z-[60] opacity-0 transition-opacity duration-200">
+    <div id="toast-text" class="rounded-2xl border-2 border-yellow-300 bg-ink px-5 py-3 text-base font-black text-white shadow-2xl whitespace-nowrap"></div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 1. 可抽換多語音檔包（zh: 華語 / nan: 臺語；預留 hak / vi 擴充結構）
+     *    - 所有數字依 SuíSiann 規範改寫為照念法漢字
+     *    - 每支附「短句字幕切分 chunks」，播報時放大逐段閃動照顧重聽長者
+     *************************************************************************/
+    const AUDIO_PACKS = {
+      zh: {
+        label: '國語',
+        shortBtn: '國語',
+        switchGreet: '講國語，點這邊',
+        folder: 'audio/zh',
+        clips: {
+          sys_01: {
+            duration: 6,
+            text: '大家好！點下面一張大圖，我告訴你有沒有收、可以換多少錢。',
+            chunks: ['大家好！', '點下面大圖', '告訴你', '收不收・換幾元']
+          },
+          sys_02: {
+            duration: 6,
+            text: '這裡講的錢是參考用，每間店每天價格不同，實際要看現場秤重。',
+            chunks: ['錢數僅供參考', '每間店不同', '實際看現場秤重']
+          },
+          sys_03: {
+            duration: 4,
+            text: '想再聽一次，請點左邊黃色大按鈕。',
+            chunks: ['想再聽一次', '點左邊黃色大鈕']
+          },
+          sys_04: {
+            duration: 4,
+            text: '想看別樣東西，請點右邊紅色返回按鈕。',
+            chunks: ['想看別樣', '點右邊紅色鈕']
+          },
+          item_cardboard: {
+            duration: 9,
+            text: '紙箱有收！壓扁捆一捆，差不多十公斤，大約換十八元。不要淋到雨，先問常去的店。',
+            chunks: ['○ 紙箱有收！', '壓扁捆一捆', '大約換十八元', '✕ 不要淋到雨']
+          },
+          item_pet: {
+            duration: 10,
+            text: '透明寶特瓶有收！倒空水踩扁，裝滿一大袋約三公斤，換六元。裝滿兩大袋，才超過十元。',
+            chunks: ['○ 寶特瓶有收！', '倒空水・踩扁', '一大袋換六元', '兩大袋才超十元']
+          },
+          item_iron: {
+            duration: 8,
+            text: '鐵罐有收！倒空踩扁，裝滿一大袋約五公斤，大約換十五元。不要混進鋁罐。',
+            chunks: ['○ 鐵罐有收！', '倒空水・踩扁', '一大袋換十五元', '✕ 不要混鋁罐']
+          },
+          item_alu: {
+            duration: 8,
+            text: '鋁罐有收，比鐵罐更值錢！壓扁裝滿一大袋約兩公斤，大約換五十元。記得別混鐵罐。',
+            chunks: ['○ 鋁罐有收！', '比鐵罐值錢', '一大袋換五十元', '✕ 不要混鐵罐']
+          },
+          rej_bento: {
+            duration: 8,
+            text: '油油的紙便當盒，很多小回收場不收，因為裡面有一層膜。建議丟一般垃圾，別白跑一趟。',
+            chunks: ['✕ 便當盒多拒收', '內膜油垢難處理', '丟一般垃圾', '別白跑一趟']
+          },
+          rej_styro: {
+            duration: 7,
+            text: '保麗龍很占空間又沒價錢，多數回收場不收。不要載去，免得占推車位。',
+            chunks: ['✕ 保麗龍多拒收', '很占推車空間', '改交清潔隊']
+          },
+          rej_film: {
+            duration: 7,
+            text: '薄塑膠袋或包裝膜容易捲壞機器，多數回收場不收。別混進寶特瓶袋裡。',
+            chunks: ['✕ 塑膠袋多拒收', '易捲壞機器', '勿混寶特瓶']
+          },
+          rej_glass: {
+            duration: 8,
+            text: '破掉或雜色的玻璃瓶很會割手，很多回收場也不收。搬動小心，最好不要撿。',
+            chunks: ['△ 破玻璃很危險', '小心割傷手', '多數店不收']
+          }
+        }
+      },
+      nan: {
+        label: '臺語',
+        shortBtn: '臺語',
+        switchGreet: '講臺語，點遮',
+        folder: 'audio/nan',
+        clips: {
+          sys_01: {
+            duration: 6,
+            text: '逐家好！點下面一張大圖，我共你講這項敢有收、會當換幾箍。',
+            chunks: ['逐家好！', '點下面大圖', '共你講', '有收無・換幾箍']
+          },
+          sys_02: {
+            duration: 6,
+            text: '遮講的錢數攏是大概參考用，逐間店每天開的價無仝，實際愛看現場秤重。',
+            chunks: ['錢數參考用', '逐間店無仝', '愛看現場秤重']
+          },
+          sys_03: {
+            duration: 4,
+            text: '欲閣聽一擺，點倒手爿這粒黃色大鈕。',
+            chunks: ['欲閣聽一擺', '點倒手爿黃大鈕']
+          },
+          sys_04: {
+            duration: 4,
+            text: '欲看別項，點正手爿紅色的倒轉去鈕。',
+            chunks: ['欲看別項', '點正手爿紅鈕']
+          },
+          item_cardboard: {
+            duration: 9,
+            text: '紙箱有收！壓扁捆做一捆，差不多十公斤，大約會當換十八箍。毋通淋著雨，也愛先問常去的店。',
+            chunks: ['○ 紙箱有收！', '壓扁捆一捆', '大約換十八箍', '✕ 毋通淋著雨']
+          },
+          item_pet: {
+            duration: 10,
+            text: '透明寶特瓶有收！水倒清氣、踏扁，裝滿一大袋差不多三公斤，換六箍。滿兩大袋，才超過十箍。',
+            chunks: ['○ 寶特瓶有收！', '水倒清氣・踏扁', '一大袋換六箍', '兩大袋才超十箍']
+          },
+          item_iron: {
+            duration: 8,
+            text: '鐵罐仔有收！倒清氣、踏扁，裝滿一大袋差不多五公斤，大約換十五箍。毋通濫著鋁罐。',
+            chunks: ['○ 鐵罐有收！', '倒清氣・踏扁', '一大袋換十五箍', '✕ 毋通濫鋁罐']
+          },
+          item_alu: {
+            duration: 8,
+            text: '鋁罐仔有收，閣比鐵罐較值錢！壓扁裝滿一大袋差不多兩公斤，大約換五十箍。毋通濫鐵罐。',
+            chunks: ['○ 鋁罐有收！', '比鐵罐較值錢', '一大袋換五十箍', '✕ 毋通濫鐵罐']
+          },
+          rej_bento: {
+            duration: 8,
+            text: '油油的紙便當盒，真濟細間回收場無收。內面有一層膜歹處理。莫費力搬去，免得白走一逝。',
+            chunks: ['✕ 便當盒無收', '內膜油垢歹處理', '丟一般垃圾', '免得白走一逝']
+          },
+          rej_styro: {
+            duration: 7,
+            text: '保麗龍真占空間，閣賣無啥價，大部分無收。莫特地載去，免得占推車位。',
+            chunks: ['✕ 保麗龍無收', '占推車空間', '交予清潔隊']
+          },
+          rej_film: {
+            duration: 7,
+            text: '薄薄的塑膠袋抑是膜，容易絞著機器，回收場大多無收。毋通提去，免得予退轉來。',
+            chunks: ['✕ 塑膠袋無收', '容易絞著機器', '毋通濫寶特瓶']
+          },
+          rej_glass: {
+            duration: 8,
+            text: '破去抑是雜色的玻璃瓶，足容易割著手，真濟也無收。搬動愛細膩，最好莫收。',
+            chunks: ['△ 破玻璃危險', '足容易割著手', '最好莫收']
+          }
+        }
+      }
+    };
+
+    // 預設單價與滿袋重量（保留來源區分，長者畫面預設隱藏出處小字以防干擾）
+    const DEFAULT_PRICE_TABLE = {
+      cardboard: { unitPrice: 1.8, bagWeight: 10, sourceType: 'reported', sourceLabel: '公視2025/4案例' },
+      pet:       { unitPrice: 2.0, bagWeight: 3,  sourceType: 'reported', sourceLabel: '公視2025/4案例' },
+      iron:      { unitPrice: 3.0, bagWeight: 5,  sourceType: 'assumed',  sourceLabel: '示意假設須實測' },
+      alu:       { unitPrice: 25.0, bagWeight: 2, sourceType: 'assumed',  sourceLabel: '示意假設須實測' }
+    };
+
+    // 8 項常見回收物（簡短直覺品名利於 26px+ 掃讀，內頁呈現完整說明）
+    const ITEMS_DATA = [
+      {
+        id: 'cardboard',
+        name: '紙箱',
+        fullName: '壓扁紙箱',
+        shortUnit: '一捆壓緊',
+        status: 'ok',
+        symbol: '○',
+        statusWord: '有收',
+        audioId: 'item_cardboard',
+        imgSrc: '',
+        prepTips: [
+          { type: 'ok', icon: 'flatten', label: '壓扁捆緊' },
+          { type: 'no', icon: 'rain', label: '別淋雨' }
+        ]
+      },
+      {
+        id: 'pet',
+        name: '寶特瓶',
+        fullName: '透明寶特瓶',
+        shortUnit: '一大袋壓扁',
+        status: 'ok',
+        symbol: '○',
+        statusWord: '有收',
+        audioId: 'item_pet',
+        imgSrc: '',
+        prepTips: [
+          { type: 'ok', icon: 'pour', label: '倒空水' },
+          { type: 'ok', icon: 'crush', label: '踩扁裝袋' }
+        ]
+      },
+      {
+        id: 'iron',
+        name: '鐵罐',
+        fullName: '飲料／罐頭鐵罐',
+        shortUnit: '一大袋壓扁',
+        status: 'ok',
+        symbol: '○',
+        statusWord: '有收',
+        audioId: 'item_iron',
+        imgSrc: '',
+        prepTips: [
+          { type: 'ok', icon: 'crush', label: '倒空踩扁' },
+          { type: 'no', icon: 'mix', label: '別混鋁罐' }
+        ]
+      },
+      {
+        id: 'alu',
+        name: '鋁罐',
+        fullName: '汽水／啤酒鋁罐',
+        shortUnit: '一大袋壓扁',
+        status: 'ok',
+        symbol: '○',
+        statusWord: '有收',
+        audioId: 'item_alu',
+        imgSrc: '',
+        prepTips: [
+          { type: 'ok', icon: 'crush', label: '壓扁裝袋' },
+          { type: 'no', icon: 'mix', label: '別混鐵罐' }
+        ]
+      },
+      {
+        id: 'bento',
+        name: '油便當盒',
+        fullName: '油膩紙便當盒',
+        status: 'no',
+        symbol: '✕',
+        statusWord: '不收',
+        audioId: 'rej_bento',
+        imgSrc: '',
+        rejectTitle: '別白載！多數不收',
+        rejectReason: '內膜油垢難清，小場多退件',
+        rejectAction: '丟一般垃圾',
+        prepTips: [
+          { type: 'no', icon: 'oil', label: '有油有膜' },
+          { type: 'info', icon: 'trash', label: '丟垃圾車' }
+        ]
+      },
+      {
+        id: 'styro',
+        name: '保麗龍',
+        fullName: '保麗龍盒／箱',
+        status: 'no',
+        symbol: '✕',
+        statusWord: '不收',
+        audioId: 'rej_styro',
+        imgSrc: '',
+        rejectTitle: '別白載！多數不收',
+        rejectReason: '體積太大又沒價，白占推車',
+        rejectAction: '交清潔隊車',
+        prepTips: [
+          { type: 'no', icon: 'space', label: '占推車位' },
+          { type: 'info', icon: 'truck', label: '交清潔隊' }
+        ]
+      },
+      {
+        id: 'film',
+        name: '薄塑膠袋',
+        fullName: '薄塑膠袋與膜',
+        status: 'no',
+        symbol: '✕',
+        statusWord: '不收',
+        audioId: 'rej_film',
+        imgSrc: '',
+        rejectTitle: '別白載！多數不收',
+        rejectReason: '容易絞壞機器，通常會退回',
+        rejectAction: '別混寶特瓶',
+        prepTips: [
+          { type: 'no', icon: 'gear', label: '易絞機器' },
+          { type: 'no', icon: 'mix', label: '勿混瓶袋' }
+        ]
+      },
+      {
+        id: 'glass',
+        name: '破玻璃',
+        fullName: '破玻璃與雜色瓶',
+        status: 'warn',
+        symbol: '△',
+        statusWord: '小心',
+        audioId: 'rej_glass',
+        imgSrc: '',
+        rejectTitle: '小心割手！少數收',
+        rejectReason: '碎片尖銳易傷手，建議不撿',
+        rejectAction: '勿空手撿拾',
+        prepTips: [
+          { type: 'warn', icon: 'cut', label: '尖銳割手' },
+          { type: 'no', icon: 'hand', label: '別空手摸' }
+        ]
+      }
+    ];
+
+    /*************************************************************************
+     * 2. 狀態管理
+     *************************************************************************/
+    const STORAGE_KEY = 'listen_price_v2_senior';
+    let priceTable = loadPriceTable();
+
+    const state = {
+      currentView: 'home',          // 'home' | 'detail'
+      selectedItemId: 'cardboard',  // 預設內頁（雙機截圖右側展示 18 元 3 種硬幣色差清楚！）
+      mode: 'single',               // 'single' | 'dual' | 'card'
+      frameStyle: 'dark',           // 'dark' | 'flat'
+      lang: 'zh',                   // 'zh' (國語) | 'nan' (臺語)
+      adminPack: 'zh',              // 右側面板正在檢視的音檔包
+      slowMode: false,              // 慢速播放（0.78×，重聽長者友善）
+      gridMode: '2x4',              // '2x4' (標準全覽) | '2x2' (特大單手分頁)
+      gridGroup: 'ok',              // 2x2 模式下目前顯示 'ok' 或 'no'
+      highContrastDark: false,      // 白內障純黑黃字模式
+      jumboFont: false,             // 再放大一級字級
+      showJudgeNote: false,         // 是否於長者畫面露出「公視案例／示意假設」審查標籤
+      blurLevel: 0,                 // 視力退化模糊模擬 px
+      enableEarcon: true,
+      enableTTS: false,
+      petBagMultiplier: 1,          // 寶特瓶切換 1 袋 / 2 袋
+      speakingClipId: null,         // 當前播放的 clip ID
+      speakingChunkIdx: 0,          // 大字幕逐段索引
+      speakingProgress: 0,
+      customAudioUrls: {},          // key: `${lang}:${clipId}` -> Blob URL
+      missingAudioKeys: {},
+      audioObj: null,
+      audioGainCtx: null,
+      simInterval: null,
+      chainTimer: null
+    };
+
+    function loadPriceTable() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_PRICE_TABLE));
+        return { ...JSON.parse(JSON.stringify(DEFAULT_PRICE_TABLE)), ...JSON.parse(raw) };
+      } catch (e) {
+        return JSON.parse(JSON.stringify(DEFAULT_PRICE_TABLE));
+      }
+    }
+    function savePriceTable() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(priceTable)); } catch (e) {}
+    }
+
+    // 手機物理震動回饋（聽不清楚也能靠手指震動知道「按到了」與「可收／不可收」）
+    function triggerHaptic(kind = 'tap') {
+      try {
+        if (!navigator.vibrate) return;
+        if (kind === 'ok') navigator.vibrate([45, 40, 60]);
+        else if (kind === 'no' || kind === 'warn') navigator.vibrate([140]);
+        else navigator.vibrate(25);
+      } catch (e) {}
+    }
+
+    /*************************************************************************
+     * 3. 台灣真實色差比例硬幣 SVG（大尺寸、厚邊框、明確數量標示）
+     *************************************************************************/
+    const COIN_SPECS = {
+      50: { size: 80, fill: 'url(#c50)', rim: '#78350F', text: '#451A03', desc: '金幣' },
+      10: { size: 74, fill: 'url(#c10)', rim: '#334155', text: '#0F172A', desc: '大銀' },
+      5:  { size: 64, fill: 'url(#c5)',  rim: '#334155', text: '#0F172A', desc: '小銀' },
+      1:  { size: 58, fill: 'url(#c1)',  rim: '#7C2D12', text: '#FFFFFF', desc: '銅幣' }
+    };
+
+    function breakdownCoins(amount) {
+      let rem = Math.max(0, Math.round(amount));
+      const out = [];
+      for (const denom of [50, 10, 5, 1]) {
+        const count = Math.floor(rem / denom);
+        if (count > 0) { out.push({ denom, count }); rem -= count * denom; }
+      }
+      return out;
+    }
+
+    function renderCoinSVG(denom, scale = 1) {
+      const c = COIN_SPECS[denom];
+      const d = Math.round(c.size * scale);
+      return `
+        <svg class="coin-svg shrink-0" width="${d}" height="${d}" viewBox="0 0 100 100" role="img" aria-label="${denom}元硬幣">
+          <circle cx="50" cy="50" r="48" fill="${c.fill}" stroke="${c.rim}" stroke-width="5"/>
+          <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="2.5" stroke-dasharray="${denom === 50 ? '3 3' : '4 4'}"/>
+          <path d="M22 36 A32 32 0 0 1 68 20" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="4" stroke-linecap="round"/>
+          <text x="50" y="${denom >= 10 ? 60 : 62}" text-anchor="middle" font-family="Inter, Noto Sans TC, sans-serif" font-weight="900" font-size="${denom >= 10 ? 38 : 44}" fill="${c.text}">${denom}</text>
+          <text x="50" y="83" text-anchor="middle" font-family="Noto Sans TC, sans-serif" font-weight="900" font-size="16" fill="${c.text}">圓</text>
+        </svg>
+      `;
+    }
+
+    // 內頁超大清晰分堆硬幣卡片（直接寫明「1個10元」「3個1元」，老花眼不數錯）
+    function renderDetailCoinRows(amount) {
+      const list = breakdownCoins(amount);
+      if (list.length === 0) return `<div class="text-2xl font-black">0 元</div>`;
+
+      return list.map(({ denom, count }) => {
+        const spec = COIN_SPECS[denom];
+        const coinImgs = count <= 3
+          ? Array.from({ length: count }).map(() => renderCoinSVG(denom, count === 3 ? 0.84 : 0.96)).join('')
+          : `${renderCoinSVG(denom, 0.92)}<span class="text-[28px] font-black ml-1" style="color:var(--ui-ink)">×${count}</span>`;
+
+        return `
+          <div class="flex items-center justify-between gap-2 rounded-2xl px-3 py-2" style="background:var(--ui-card); border:3px solid var(--ui-border);">
+            <div class="flex items-center gap-1 flex-wrap">${coinImgs}</div>
+            <div class="text-right shrink-0 leading-tight">
+              <div class="text-[22px] font-black tabular-nums" style="color:var(--ui-ink)">${count} 個</div>
+              <div class="text-[17px] font-black" style="color:var(--ui-ink-sub)">${denom} 元${spec.desc}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // A5 圖卡精簡硬幣群組
+    function renderMiniCoinGroup(amount, scale = 0.42) {
+      const list = breakdownCoins(amount);
+      return list.map(({ denom, count }) => {
+        if (count <= 3) return Array.from({ length: count }).map(() => renderCoinSVG(denom, scale)).join('');
+        return `${renderCoinSVG(denom, scale)}<span class="text-xs font-black">×${count}</span>`;
+      }).join('');
+    }
+
+    /*************************************************************************
+     * 4. 高對比粗線條街頭物件 SVG（專為模糊視力優化輪廓辨識度）
+     *************************************************************************/
+    window.handleImgFallback = function(imgEl) {
+      const id = imgEl.getAttribute('data-item-id');
+      if (!id || !imgEl.parentElement) return;
+      imgEl.parentElement.innerHTML = getBoldItemSVG(id);
+    };
+
+    function renderItemVisual(item) {
+      if (item.imgSrc && item.imgSrc.trim() !== '') {
+        return `<img src="${item.imgSrc}" data-item-id="${item.id}" alt="${item.name}" class="w-full h-full object-contain rounded-xl" onerror="window.handleImgFallback(this)" />`;
+      }
+      return getBoldItemSVG(item.id);
+    }
+
+    function getBoldItemSVG(id) {
+      switch (id) {
+        case 'cardboard': // 壓扁紙箱捆 + 粗紅尼龍繩（極高辨識度）
+          return `
+            <svg viewBox="0 0 180 130" class="w-full h-full" role="img" aria-label="壓扁紙箱">
+              <rect x="18" y="76" width="144" height="24" rx="4" fill="#9E6B3D" stroke="#111411" stroke-width="5"/>
+              <polygon points="16,56 42,32 162,32 138,56" fill="#EAC293" stroke="#111411" stroke-width="5" stroke-linejoin="round"/>
+              <rect x="16" y="56" width="122" height="22" rx="3" fill="url(#boxGrad)" stroke="#111411" stroke-width="5"/>
+              <polygon points="138,56 162,32 162,56 138,78" fill="#A06B3B" stroke="#111411" stroke-width="5" stroke-linejoin="round"/>
+              <!-- 粗紅十字尼龍繩 -->
+              <line x1="82" y1="30" x2="82" y2="102" stroke="#DC2626" stroke-width="9" stroke-linecap="round"/>
+              <line x1="14" y1="67" x2="152" y2="67" stroke="#DC2626" stroke-width="8" stroke-linecap="round"/>
+              <circle cx="82" cy="67" r="8" fill="#991B1B" stroke="#FFFFFF" stroke-width="3"/>
+            </svg>`;
+        case 'pet': // 透明藍寶特瓶（粗黑外框＋白色開蓋＋凹腰折痕）
+          return `
+            <svg viewBox="0 0 180 130" class="w-full h-full" role="img" aria-label="透明寶特瓶">
+              <g transform="translate(88,16) rotate(14)">
+                <rect x="10" y="2" width="18" height="11" rx="3" fill="#0284C7" stroke="#111411" stroke-width="4"/>
+                <path d="M12,13 L26,13 L34,32 L34,84 Q34,94 19,94 Q4,94 4,84 L4,32 Z" fill="url(#petGrad)" stroke="#111411" stroke-width="4.5"/>
+                <rect x="5" y="42" width="28" height="20" fill="#0284C7" fill-opacity="0.72"/>
+              </g>
+              <g transform="translate(34,8) rotate(-9)">
+                <rect x="20" y="2" width="24" height="12" rx="3" fill="#FFFFFF" stroke="#111411" stroke-width="4.5"/>
+                <path d="M22,14 L42,14 Q58,30 56,50 L48,66 L54,84 Q54,102 32,104 Q10,102 10,84 L16,66 L8,50 Q6,30 22,14 Z" fill="url(#petGrad)" stroke="#111411" stroke-width="5"/>
+                <rect x="12" y="44" width="40" height="22" fill="#0284C7" fill-opacity="0.75" stroke="#111411" stroke-width="2.5"/>
+                <path d="M21,28 Q18,58 22,90" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
+              </g>
+            </svg>`;
+        case 'iron': // 粗外框鐵罐（厚實咖啡鐵罐＋紅黑U型磁鐵識別）
+          return `
+            <svg viewBox="0 0 180 130" class="w-full h-full" role="img" aria-label="鐵罐">
+              <g transform="translate(22,12) rotate(-7)">
+                <rect x="0" y="14" width="60" height="88" rx="8" fill="url(#steelGrad)" stroke="#111411" stroke-width="5"/>
+                <rect x="2" y="34" width="56" height="40" fill="#78350F"/>
+                <rect x="2" y="46" width="56" height="12" fill="#FDE047"/>
+                <ellipse cx="30" cy="14" rx="30" ry="10" fill="#E2E8F0" stroke="#111411" stroke-width="5"/>
+              </g>
+              <g transform="translate(102,22)">
+                <circle cx="32" cy="34" r="30" fill="#FFFFFF" stroke="#111411" stroke-width="5"/>
+                <path d="M20,18 V36 A12,12 0 0 0 44,36 V18" fill="none" stroke="#DC2626" stroke-width="10" stroke-linecap="round"/>
+                <path d="M20,18 V24 M44,18 V24" stroke="#94A3B8" stroke-width="10"/>
+              </g>
+            </svg>`;
+        case 'alu': // 亮湖水綠壓扁鋁罐＋大金星標記較值錢
+          return `
+            <svg viewBox="0 0 180 130" class="w-full h-full" role="img" aria-label="鋁罐">
+              <g transform="translate(30,10) rotate(-8)">
+                <path d="M6,16 L58,16 L54,48 L60,64 L56,96 Q32,104 6,96 L2,64 L10,48 Z" fill="url(#aluGrad)" stroke="#111411" stroke-width="5" stroke-linejoin="round"/>
+                <ellipse cx="32" cy="16" rx="26" ry="9" fill="#F8FAFC" stroke="#111411" stroke-width="5"/>
+                <path d="M6,48 L56,36 L54,50 L8,62 Z" fill="#FFFFFF" fill-opacity="0.88"/>
+              </g>
+              <g transform="translate(106,12)">
+                <path d="M28,2 L36,22 L56,28 L36,36 L28,56 L20,36 L0,28 L20,22 Z" fill="#FFD21E" stroke="#111411" stroke-width="4.5" stroke-linejoin="round"/>
+              </g>
+              <text x="134" y="96" text-anchor="middle" font-size="22" font-weight="900" fill="#0B5D2B" stroke="#FFFFFF" stroke-width="3" paint-order="stroke">高價</text>
+            </svg>`;
+        case 'bento': // 油膩紙便當盒＋鮮紅橘大油漬
+          return `
+            <svg viewBox="0 0 180 130" class="w-full h-full" role="img" aria-label="油便當盒">
+              <polygon points="24,48 64,14 156,26 118,60" fill="#FEF3C7" stroke="#111411" stroke-width="5" stroke-linejoin="round"/>
+              <polygon points="18,58 138,58 152,106 32,106" fill="#FDE68A" stroke="#111411" stroke-width="5" stroke-linejoin="round"/>
+              <ellipse cx="64" cy="82" rx="22" ry="13" fill="#DC2626" fill-opacity="0.88"/>
+              <ellipse cx="112" cy="80" rx="22" ry="11" fill="#EA580C" fill-opacity="0.88"/>
+              <path d="M22,74 Q88,92 148,70" fill="none" stroke="#B91C1C" stroke-width="5" stroke-linecap="round"/>
+            </svg>`;
+        case 'styro': // 白色發泡保麗龍盒＋顆粒輪廓
+          return `
+            <svg viewBox="0 0 180 130" class="w-full h-full" role="img" aria-label="保麗龍">
+              <polygon points="24,46 66,20 156,26 116,52" fill="#FFFFFF" stroke="#111411" stroke-width="5" stroke-linejoin="round"/>
+              <polygon points="24,46 116,52 116,108 24,100" fill="#F1F5F9" stroke="#111411" stroke-width="5" stroke-linejoin="round"/>
+              <polygon points="116,52 156,26 156,82 116,108" fill="#CBD5E1" stroke="#111411" stroke-width="5" stroke-linejoin="round"/>
+              <g fill="#94A3B8">
+                <circle cx="46" cy="68" r="6"/><circle cx="64" cy="82" r="5.5"/><circle cx="88" cy="70" r="6"/>
+                <circle cx="44" cy="88" r="5"/><circle cx="96" cy="90" r="5.5"/><circle cx="136" cy="64" r="5.5"/>
+              </g>
+            </svg>`;
+        case 'film': // 經典紅白條紋菜市場塑膠袋
+          return `
+            <svg viewBox="0 0 180 130" class="w-full h-full" role="img" aria-label="薄塑膠袋">
+              <path d="M44,18 L60,18 L65,46 L115,46 L120,18 L136,18 L146,54 L152,110 Q90,120 28,110 L34,54 Z" fill="#FFFFFF" stroke="#111411" stroke-width="5" stroke-linejoin="round"/>
+              <path d="M48,54 L44,110 M68,54 L66,113 M90,54 L90,115 M112,54 L114,113 M132,54 L136,110" stroke="#DC2626" stroke-width="8"/>
+            </svg>`;
+        case 'glass':
+        default: // 褐色與綠色尖銳破玻璃瓶碎片
+          return `
+            <svg viewBox="0 0 180 130" class="w-full h-full" role="img" aria-label="破玻璃">
+              <path d="M42,16 L60,16 L64,40 L84,66 L74,78 L66,70 L56,88 L42,74 L26,90 L20,62 L38,40 Z" fill="#92400E" stroke="#111411" stroke-width="5" stroke-linejoin="round"/>
+              <polygon points="88,42 146,24 156,74 126,94 100,68" fill="#16A34A" stroke="#111411" stroke-width="5" stroke-linejoin="round"/>
+              <polygon points="62,106 86,86 98,110" fill="#A7F3D0" stroke="#111411" stroke-width="4.5" stroke-linejoin="round"/>
+              <path d="M88,68 L94,82 L108,86 L94,92 L88,106 L82,92 L68,86 L82,82 Z" fill="#DC2626" stroke="#FFFFFF" stroke-width="3"/>
+            </svg>`;
+      }
+    }
+
+    function renderMiniIcon(key) {
+      const m = {
+        flatten: `<path d="M12 3v12m0 0l-5-5m5 5l5-5M3 20h18" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+        rain:    `<path d="M6 12a4 4 0 0 1 1-7.8A5 5 0 0 1 17 6a3.5 3.5 0 0 1 .5 7H6z" stroke="currentColor" stroke-width="2.6" fill="none"/><path d="M8 16l-2 5m6-5l-2 5m6-5l-2 5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>`,
+        pour:    `<path d="M5 9l7-5 5 7-7 5zM18 14v6" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linecap="round"/>`,
+        crush:   `<path d="M3 12h18M8 5l4 4 4-4M8 19l4-4 4 4" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+        mix:     `<circle cx="8" cy="12" r="4.5" stroke="currentColor" stroke-width="2.8" fill="none"/><circle cx="16" cy="12" r="4.5" stroke="currentColor" stroke-width="2.8" fill="none"/><path d="M3 21L21 3" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>`,
+        oil:     `<path d="M12 3C8.5 8.5 5.5 12 5.5 15.8a6.5 6.5 0 0 0 13 0C18.5 12 15.5 8.5 12 3z" fill="currentColor"/>`,
+        trash:   `<path d="M4 7h16M9 7V4h6v3m-8 0l1 14h8l1-14" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+        space:   `<rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="2.8" fill="none"/>`,
+        truck:   `<path d="M2 7h12v9H2zm12 2h4l4 4v3h-8z" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linejoin="round"/><circle cx="7" cy="18" r="2.2" fill="currentColor"/><circle cx="18" cy="18" r="2.2" fill="currentColor"/>`,
+        gear:    `<circle cx="12" cy="12" r="4.5" stroke="currentColor" stroke-width="2.8" fill="none"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>`,
+        cut:     `<path d="M12 3L22 20H2L12 3z" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linejoin="round"/><path d="M12 9v5m0 3h.01" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>`,
+        hand:    `<path d="M7 12V6a1.5 1.5 0 0 1 3 0v5m0-6a1.5 1.5 0 0 1 3 0v6m0-5a1.5 1.5 0 0 1 3 0v7c0 4-3 6-6 6s-5-2-5-5v-4" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round"/>`
+      };
+      return `<svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24">${m[key] || m.flatten}</svg>`;
+    }
+
+    function speakerSVG(cls = 'w-7 h-7') {
+      return `<svg class="${cls} shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
+    }
+
+    function waveBarsSVG() {
+      return `
+        <span class="inline-flex items-end gap-[3px] h-5 w-6 shrink-0" aria-hidden="true">
+          <span class="w1 w-[4px] rounded-full bg-current h-2"></span>
+          <span class="w2 w-[4px] rounded-full bg-current h-4"></span>
+          <span class="w3 w-[4px] rounded-full bg-current h-3"></span>
+          <span class="w4 w-[4px] rounded-full bg-current h-5"></span>
+        </span>`;
+    }
+
+    // 超大高對比雙重無障礙徽章（○ / △ / ✕）
+    function renderBadge(status, symbol, big = false) {
+      const cls = status === 'ok'
+        ? 'bg-[#0B5D2B] text-white border-white'
+        : status === 'warn'
+          ? 'bg-[#FFD21E] text-[#111411] border-[#111411]'
+          : 'bg-[#A41111] text-white border-white';
+      const dim = big ? 'w-14 h-14 text-[34px] border-4' : 'w-11 h-11 text-[26px] border-[3px]';
+      return `<span class="inline-flex items-center justify-center rounded-full font-black leading-none shadow-lg ${cls} ${dim}" aria-hidden="true">${symbol}</span>`;
+    }
+
+    /*************************************************************************
+     * 5. 音檔播放框架（支援 0.78× 慢速、增益放大與超大逐段字幕）
+     *************************************************************************/
+    let earconCtx = null;
+
+    function playEarcon(type = 'tap') {
+      if (!state.enableEarcon) return;
+      try {
+        if (!earconCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          earconCtx = new AC();
+        }
+        if (earconCtx.state === 'suspended') earconCtx.resume().catch(() => {});
+        const now = earconCtx.currentTime;
+        const osc = earconCtx.createOscillator();
+        const gain = earconCtx.createGain();
+        osc.connect(gain); gain.connect(earconCtx.destination);
+        if (type === 'ok') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.11);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+          osc.start(now); osc.stop(now + 0.36);
+        } else if (type === 'no' || type === 'warn') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(280, now);
+          osc.frequency.setValueAtTime(210, now + 0.13);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+          osc.start(now); osc.stop(now + 0.36);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(440, now);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.start(now); osc.stop(now + 0.14);
+        }
+      } catch (e) {}
+    }
+
+    function stopAudio() {
+      if (state.audioObj) {
+        try { state.audioObj.pause(); state.audioObj.currentTime = 0; } catch (e) {}
+        state.audioObj = null;
+      }
+      if (state.simInterval) { clearInterval(state.simInterval); state.simInterval = null; }
+      if (state.chainTimer) { clearTimeout(state.chainTimer); state.chainTimer = null; }
+      if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+      state.speakingClipId = null;
+      state.speakingProgress = 0;
+      state.speakingChunkIdx = 0;
+      refreshCaptionUI();
+    }
+
+    function playClip(clipId, opts = {}) {
+      const pack = AUDIO_PACKS[state.lang] || AUDIO_PACKS.zh;
+      const clip = pack.clips[clipId];
+      if (!clip) return;
+
+      stopAudio();
+      if (opts.earcon) playEarcon(opts.earcon);
+      triggerHaptic(opts.haptic || 'tap');
+
+      const mapKey = `${state.lang}:${clipId}`;
+      const src = state.customAudioUrls[mapKey] || `${pack.folder}/${clipId}.mp3`;
+      const rate = state.slowMode ? 0.78 : 1.0;
+
+      state.speakingClipId = clipId;
+      state.speakingChunkIdx = 0;
+      state.speakingProgress = 0;
+      refreshCaptionUI();
+
+      let fellBack = false;
+      const runCaptionSim = () => {
+        if (fellBack) return;
+        fellBack = true;
+        state.missingAudioKeys[mapKey] = true;
+        updateAudioBadge(false);
+
+        // 若開啟國語試讀備援且處於國語模式（避免用華語腔念臺語）
+        if (state.enableTTS && state.lang === 'zh' && 'speechSynthesis' in window) {
+          try {
+            const u = new SpeechSynthesisUtterance(clip.text);
+            u.lang = 'zh-TW';
+            u.rate = state.slowMode ? 0.72 : 0.86;
+            window.speechSynthesis.speak(u);
+          } catch (e) {}
+        }
+
+        const totalMs = (clip.duration * 1000) / rate;
+        const start = Date.now();
+        state.simInterval = setInterval(() => {
+          const pct = Math.min(100, ((Date.now() - start) / totalMs) * 100);
+          state.speakingProgress = pct;
+          const idx = Math.min(clip.chunks.length - 1, Math.floor((pct / 100) * clip.chunks.length));
+          if (idx !== state.speakingChunkIdx) {
+            state.speakingChunkIdx = idx;
+            refreshCaptionUI();
+          } else {
+            updateProgressOnly(pct);
+          }
+          if (pct >= 100) {
+            clearInterval(state.simInterval);
+            state.simInterval = null;
+            state.speakingClipId = null;
+            refreshCaptionUI();
+            if (opts.onEnded) opts.onEnded();
+          }
+        }, 70);
+      };
+
+      try {
+        const audio = new Audio(src);
+        audio.playbackRate = rate;
+        state.audioObj = audio;
+
+        audio.addEventListener('loadedmetadata', () => {
+          updateAudioBadge(true);
+          delete state.missingAudioKeys[mapKey];
+        });
+        audio.addEventListener('timeupdate', () => {
+          if (audio.duration > 0) {
+            const pct = (audio.currentTime / audio.duration) * 100;
+            state.speakingProgress = pct;
+            const idx = Math.min(clip.chunks.length - 1, Math.floor((pct / 100) * clip.chunks.length));
+            if (idx !== state.speakingChunkIdx) {
+              state.speakingChunkIdx = idx;
+              refreshCaptionUI();
+            } else {
+              updateProgressOnly(pct);
+            }
+          }
+        });
+        audio.addEventListener('ended', () => {
+          state.speakingClipId = null;
+          state.speakingProgress = 0;
+          refreshCaptionUI();
+          if (opts.onEnded) opts.onEnded();
+        });
+        audio.addEventListener('error', runCaptionSim, { once: true });
+
+        const p = audio.play();
+        if (p && typeof p.catch === 'function') p.catch(runCaptionSim);
+      } catch (e) {
+        runCaptionSim();
+      }
+    }
+
+    function updateAudioBadge(hasReal) {
+      const b = document.getElementById('audio-engine-badge');
+      if (!b) return;
+      b.textContent = hasReal ? '已載入真實 .mp3' : '超大字幕模擬中';
+      b.className = hasReal
+        ? 'rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black text-ok-green'
+        : 'rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-900';
+    }
+
+    function updateProgressOnly(pct) {
+      document.querySelectorAll('.big-cap-bar').forEach(el => { el.style.width = `${pct}%`; });
+    }
+
+    // 超大黑底黃字「卡拉 OK 式」同步字幕條：專供聽力退化與戶外強噪音環境閱讀
+    function refreshCaptionUI() {
+      const clipId = state.speakingClipId;
+      const pack = AUDIO_PACKS[state.lang] || AUDIO_PACKS.zh;
+      const clip = clipId ? pack.clips[clipId] : null;
+
+      document.querySelectorAll('.big-caption-overlay').forEach(el => {
+        if (!clip) {
+          el.classList.add('hidden');
+          return;
+        }
+        el.classList.remove('hidden');
+        const phrase = clip.chunks[state.speakingChunkIdx] || clip.chunks[0];
+        el.innerHTML = `
+          <div class="flex items-center gap-3">
+            <span class="text-[#FFE600] speaking shrink-0">${waveBarsSVG()}</span>
+            <span class="text-[24px] leading-tight font-black text-[#FFE600] tracking-wide flex-1">${phrase}</span>
+            <span class="rounded-lg bg-white/15 px-2 py-0.5 text-[14px] font-black text-white shrink-0">${state.speakingChunkIdx + 1}/${clip.chunks.length}</span>
+          </div>
+          <div class="mt-2 h-2 w-full rounded-full bg-white/25 overflow-hidden">
+            <div class="big-cap-bar h-full rounded-full bg-[#FFE600] transition-all duration-75" style="width:${state.speakingProgress}%"></div>
+          </div>
+        `;
+      });
+
+      document.querySelectorAll('.speak-target-btn').forEach(btn => {
+        btn.classList.toggle('speaking-glow', !!clipId);
+      });
+    }
+
+    /*************************************************************************
+     * 6. 畫面渲染元件（超高齡極大字級、實體厚按鍵感、零雜訊）
+     *************************************************************************/
+
+    // 頂部極簡大語言按鈕列（不放文字下拉選單：點「國」聽國語、點「臺」聽臺語、點「慢」放慢語速）
+    function renderTopBarHTML(isStatic = false) {
+      const isZh = state.lang === 'zh';
+      return `
+        <div class="shrink-0 px-3 pt-3 pb-2.5 flex items-center justify-between gap-2" style="background:var(--ui-bar); border-bottom:4px solid var(--ui-border);">
+          <div class="flex items-center gap-2 flex-1">
+            <button
+              type="button"
+              data-set-lang="zh"
+              class="lang-switch-btn flex-1 h-[54px] rounded-2xl text-[21px] font-black flex items-center justify-center gap-1.5 ${isZh ? 'bg-[#173E8F] text-white border-[4px] border-[#111411] shadow-[0_4px_0_#111411]' : 'bg-white text-[#173E8F] border-[3px] border-[#173E8F]'}"
+              aria-label="切換國語語音"
+            >
+              ${isZh ? '●' : '○'} 國語
+            </button>
+            <button
+              type="button"
+              data-set-lang="nan"
+              class="lang-switch-btn flex-1 h-[54px] rounded-2xl text-[21px] font-black flex items-center justify-center gap-1.5 ${!isZh ? 'bg-[#B45309] text-white border-[4px] border-[#111411] shadow-[0_4px_0_#111411]' : 'bg-white text-[#92400E] border-[3px] border-[#B45309]'}"
+              aria-label="切換臺語語音"
+            >
+              ${!isZh ? '●' : '○'} 臺語
+            </button>
+          </div>
+          <!-- 慢速播報大按鈕（聽不清楚時按一下放慢） -->
+          <button
+            type="button"
+            data-toggle-slow="1"
+            class="slow-toggle-btn h-[54px] px-3 rounded-2xl text-[19px] font-black flex items-center justify-center shrink-0 ${state.slowMode ? 'bg-[#FFD21E] text-[#111411] border-[4px] border-[#111411] shadow-[0_4px_0_#111411]' : 'bg-white text-[#111411] border-[3px] border-[#111411]'}"
+            aria-label="切換慢速播報"
+          >
+            ${state.slowMode ? '慢 ✓' : '慢速'}
+          </button>
+        </div>
+        <!-- 超大黑底黃字卡拉OK同步字幕條（平時隱藏，點選播報立刻浮現） -->
+        <div class="big-caption-overlay hidden mx-3 mt-2 rounded-2xl border-[4px] border-[#FFE600] bg-[#111411] px-3.5 py-2.5 shadow-xl"></div>
+      `;
+    }
+
+    // 首頁（支援「標準 2×4 全覽」與「特大 2×2 單手分頁」兩種無障礙排版）
+    function renderHomeScreenHTML(isStatic = false) {
+      const fScale = state.jumboFont ? '1.12' : '1';
+      const is2x2 = state.gridMode === '2x2';
+
+      const itemsToShow = is2x2
+        ? ITEMS_DATA.filter(i => state.gridGroup === 'ok' ? i.status === 'ok' : i.status !== 'ok')
+        : ITEMS_DATA;
+
+      const groupSwitchHTML = is2x2 ? `
+        <div class="grid grid-cols-2 gap-2.5 mb-3 shrink-0">
+          <button type="button" data-group="ok" class="group-tab-btn h-[60px] rounded-2xl text-[24px] font-black flex items-center justify-center gap-1.5 ${state.gridGroup === 'ok' ? 'bg-[#0B5D2B] text-white border-[4px] border-[#111411] shadow-[0_5px_0_#111411]' : 'bg-white text-[#0B5D2B] border-[4px] border-[#0B5D2B]'}">
+            ○ 有收 (4)
+          </button>
+          <button type="button" data-group="no" class="group-tab-btn h-[60px] rounded-2xl text-[24px] font-black flex items-center justify-center gap-1.5 ${state.gridGroup === 'no' ? 'bg-[#A41111] text-white border-[4px] border-[#111411] shadow-[0_5px_0_#111411]' : 'bg-white text-[#A41111] border-[4px] border-[#A41111]'}">
+            ✕ 不收 (4)
+          </button>
+        </div>
+      ` : '';
+
+      const cardsHTML = itemsToShow.map(item => {
+        const isOk = item.status === 'ok';
+        const isWarn = item.status === 'warn';
+        const cardStyle = isOk
+          ? `background:var(--ui-card); border-color:var(--ui-ok);`
+          : isWarn
+            ? `background:var(--ui-warn-bg); border-color:var(--ui-warn);`
+            : `background:var(--ui-no-bg); border-color:var(--ui-no);`;
+        const btnShadowCls = isOk ? 'tactile-btn-green' : isWarn ? 'tactile-btn-amber' : 'tactile-btn-red';
+        const wordColor = isOk ? 'var(--ui-ok)' : isWarn ? 'var(--ui-warn)' : 'var(--ui-no)';
+        const heightCls = is2x2 ? 'h-[238px] p-3' : 'min-h-[154px] p-2';
+        const imgHeightCls = is2x2 ? 'h-[118px]' : 'h-[70px]';
+        const nameSizePx = is2x2 ? Math.round(30 * fScale) : Math.round(25 * fScale);
+        const wordSizePx = is2x2 ? 22 : 18;
+
+        return `
+          <button
+            type="button"
+            data-item-id="${item.id}"
+            class="item-card-btn ${btnShadowCls} relative flex flex-col items-center justify-between rounded-[22px] ${heightCls} text-center select-none"
+            style="${cardStyle}"
+            aria-label="${item.fullName}，${item.statusWord}，點一下看價錢與聽聲音"
+          >
+            <!-- 左上超大形狀徽章（不靠顏色也能辨識 ○ / △ / ✕） -->
+            <span class="absolute -top-3 -left-2 z-10">${renderBadge(item.status, item.symbol, is2x2)}</span>
+
+            <!-- 右上高對比大狀態短詞 -->
+            <span class="self-end font-black leading-none px-1.5 py-0.5 rounded-lg" style="font-size:${wordSizePx}px; color:${wordColor}; background:var(--ui-card); border:2px solid ${wordColor};">
+              ${item.statusWord}
+            </span>
+
+            <!-- 粗輪廓高對比大圖示 -->
+            <div class="w-full ${imgHeightCls} flex items-center justify-center px-1 my-0.5">
+              ${renderItemVisual(item)}
+            </div>
+
+            <!-- 超大粗體短品名 -->
+            <span class="font-black leading-none tracking-tight pb-0.5" style="font-size:${nameSizePx}px; color:var(--ui-ink);">
+              ${item.name}
+            </span>
+          </button>
+        `;
+      }).join('');
+
+      return `
+        <div class="flex flex-col h-full w-full select-none" style="background:var(--ui-bg); color:var(--ui-ink);">
+          ${renderTopBarHTML(isStatic)}
+
+          <main class="inner-scroll flex-1 px-3 py-3.5 flex flex-col justify-center">
+            ${groupSwitchHTML}
+            <div class="grid grid-cols-2 ${is2x2 ? 'gap-4' : 'gap-x-3 gap-y-4'}">
+              ${cardsHTML}
+            </div>
+          </main>
+
+          <!-- 底部全寬實體大按鈕：聽操作說明（手機端長按右側角點可開協助抽屜） -->
+          <div class="shrink-0 px-3 pt-2 pb-4 flex items-center gap-2" style="background:var(--ui-bar); border-top:4px solid var(--ui-border);">
+            <button
+              type="button"
+              data-play-clip="sys_01"
+              class="speak-target-btn tactile-btn flex-1 h-[68px] rounded-2xl bg-[#FFD21E] text-[#111411] flex items-center justify-center gap-2.5 text-[27px] font-black tracking-wide"
+            >
+              ${speakerSVG('w-8 h-8')}
+              <span>${state.lang === 'nan' ? '聽說明' : '聽說明'}</span>
+            </button>
+            <!-- 僅手機端提供的清楚大按鈕，供陪同者調整特大字 / 黑黃對比 -->
+            <button
+              type="button"
+              class="open-mobile-drawer lg:hidden tactile-btn h-[68px] px-3.5 rounded-2xl bg-white text-[#111411] text-[18px] font-black shrink-0 leading-tight"
+              aria-label="字級與對比調整"
+            >
+              字級<br/>對比
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // 內頁（超大金額 68px、台灣真實色差硬幣分堆卡片、超大雙底鈕）
+    function renderDetailScreenHTML(itemId, isStatic = false) {
+      const item = ITEMS_DATA.find(x => x.id === itemId) || ITEMS_DATA[0];
+      const isOk = item.status === 'ok';
+      const isWarn = item.status === 'warn';
+      const p = priceTable[item.id];
+      const fScale = state.jumboFont ? 1.1 : 1;
+
+      const headerBg = isOk ? 'var(--ui-ok-bg)' : isWarn ? 'var(--ui-warn-bg)' : 'var(--ui-no-bg)';
+      const accentColor = isOk ? 'var(--ui-ok)' : isWarn ? 'var(--ui-warn)' : 'var(--ui-no)';
+
+      let middleHTML = '';
+
+      if (isOk && p) {
+        const isPet = item.id === 'pet';
+        const mult = (isPet && !isStatic) ? state.petBagMultiplier : 1;
+        const totalMoney = Math.round(p.unitPrice * p.bagWeight * mult);
+        const twoBagMoney = Math.round(p.unitPrice * p.bagWeight * 2);
+
+        const judgeSourceTag = state.showJudgeNote
+          ? `<span class="inline-block rounded-lg px-2 py-0.5 text-[12px] font-black bg-black text-yellow-300 mt-1">${p.sourceLabel}</span>`
+          : '';
+
+        middleHTML = `
+          <div class="flex flex-col gap-3">
+            ${isPet && !isStatic ? `
+              <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" data-pet-mult="1" class="pet-mult-btn h-[52px] rounded-2xl text-[20px] font-black ${mult === 1 ? 'bg-[#0B5D2B] text-white border-[4px] border-[#111411]' : 'bg-white text-[#111411] border-[3px] border-[#111411]'}">1 大袋</button>
+                <button type="button" data-pet-mult="2" class="pet-mult-btn h-[52px] rounded-2xl text-[20px] font-black ${mult === 2 ? 'bg-[#0B5D2B] text-white border-[4px] border-[#111411]' : 'bg-white text-[#111411] border-[3px] border-[#111411]'}">2 大袋（超10元）</button>
+              </div>
+            ` : ''}
+
+            <!-- 超大醒目金額總覽卡（取消擠成左右窄欄，改為全寬超好讀！） -->
+            <div class="rounded-3xl p-3 text-center" style="background:var(--ui-ok-bg); border:4px solid var(--ui-ok);">
+              <div class="text-[20px] font-black" style="color:var(--ui-ok);">
+                ${mult > 1 ? `${mult} 大袋壓扁` : item.shortUnit} ・ 大約換
+              </div>
+              <div class="flex items-baseline justify-center gap-1 tabular-nums leading-none my-1">
+                <span class="font-black" style="font-size:${Math.round(68 * fScale)}px; color:var(--ui-ink);">${totalMoney}</span>
+                <span class="text-[30px] font-black" style="color:var(--ui-ok);">元</span>
+              </div>
+              ${judgeSourceTag}
+            </div>
+
+            <!-- 逐項放大的台灣真實硬幣清單（絕不寫抽象「每公斤幾元」） -->
+            <div class="flex flex-col gap-2">
+              ${renderDetailCoinRows(totalMoney)}
+            </div>
+
+            ${totalMoney < 10 ? `
+              <div class="rounded-2xl px-3.5 py-2.5 text-center font-black" style="background:var(--ui-warn-bg); border:3px solid var(--ui-warn); color:var(--ui-ink); font-size:19px;">
+                裝滿 2 大袋 ≈ ${twoBagMoney} 元（才超 1 個 10 元）
+              </div>
+            ` : ''}
+
+            <!-- 大字誠實提示（可點擊播放提醒） -->
+            <button type="button" data-play-clip="sys_02" class="rounded-2xl px-3 py-2 flex items-center justify-center gap-2 text-[18px] font-black" style="background:var(--ui-card); border:3px dashed var(--ui-border); color:var(--ui-ink);">
+              ${speakerSVG('w-5 h-5')}
+              <span>每家價錢不同・現場秤重</span>
+            </button>
+          </div>
+        `;
+      } else {
+        // 拒收／危險品項：巨大清晰紅黃警示，零硬幣干擾
+        middleHTML = `
+          <div class="rounded-3xl p-4 text-center flex flex-col items-center justify-center gap-3 my-auto" style="background:${isWarn ? 'var(--ui-warn-bg)' : 'var(--ui-no-bg)'}; border:5px solid ${accentColor};">
+            <div class="w-28 h-28 rounded-full flex items-center justify-center text-[74px] font-black leading-none shadow-lg" style="background:${isWarn ? '#FFD21E' : '#A41111'}; color:${isWarn ? '#111411' : '#FFFFFF'}; border:5px solid ${isWarn ? '#111411' : '#FFFFFF'};">
+              ${item.symbol}
+            </div>
+            <div class="font-black leading-tight" style="font-size:${Math.round(30 * fScale)}px; color:${accentColor};">
+              ${item.rejectTitle}
+            </div>
+            <p class="text-[22px] font-black leading-snug" style="color:var(--ui-ink);">
+              ${item.rejectReason}
+            </p>
+            <div class="mt-1 rounded-2xl px-5 py-2.5 text-[23px] font-black" style="background:var(--ui-card); border:4px solid ${accentColor}; color:${accentColor};">
+              ➜ ${item.rejectAction}
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="flex flex-col h-full w-full select-none" style="background:var(--ui-bg); color:var(--ui-ink);">
+          ${renderTopBarHTML(isStatic)}
+
+          <!-- 內頁內容可自然平滑滾動，不犧牲任何一個字的清晰度 -->
+          <main class="inner-scroll flex-1 px-3 py-3 flex flex-col gap-3">
+            <!-- 頂部大物件身分區 -->
+            <div class="rounded-3xl p-3 flex items-center gap-3" style="background:${headerBg}; border:4px solid ${accentColor};">
+              <div class="relative w-[112px] h-[94px] rounded-2xl bg-white p-1.5 shrink-0 flex items-center justify-center" style="border:3px solid ${accentColor};">
+                ${renderItemVisual(item)}
+                <span class="absolute -top-3 -right-3">${renderBadge(item.status, item.symbol, false)}</span>
+              </div>
+              <div class="flex-1 min-w-0 leading-tight">
+                <span class="inline-block rounded-xl px-2.5 py-0.5 text-[20px] font-black mb-1" style="background:${accentColor}; color:${state.highContrastDark && isWarn ? '#111411' : '#FFFFFF'};">
+                  ${item.symbol} ${item.statusWord}
+                </span>
+                <h2 class="font-black tracking-tight" style="font-size:${Math.round(32 * fScale)}px; color:var(--ui-ink);">
+                  ${item.name}
+                </h2>
+              </div>
+            </div>
+
+            <!-- 2 顆超大前處理重點提示 -->
+            <div class="grid grid-cols-2 gap-2.5">
+              ${item.prepTips.map(tip => {
+                const c = tip.type === 'ok' ? 'var(--ui-ok)' : tip.type === 'warn' ? 'var(--ui-warn)' : tip.type === 'no' ? 'var(--ui-no)' : 'var(--ui-ink)';
+                const sym = tip.type === 'ok' ? '○' : tip.type === 'no' ? '✕' : tip.type === 'warn' ? '△' : '→';
+                return `
+                  <div class="rounded-2xl py-2 px-2 flex items-center justify-center gap-1.5 font-black text-[20px]" style="background:var(--ui-card); border:3px solid ${c}; color:${c};">
+                    ${renderMiniIcon(tip.icon)}
+                    <span>${sym} ${tip.label}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            ${middleHTML}
+          </main>
+
+          <!-- 底部並排 2 顆超大家電實體按鈕（高 80px，手指抖也不按錯） -->
+          <div class="shrink-0 px-3 pt-2.5 pb-4 grid grid-cols-2 gap-3" style="background:var(--ui-bar); border-top:4px solid var(--ui-border);">
+            <button
+              type="button"
+              data-play-clip="${item.audioId}"
+              class="speak-target-btn tactile-btn-amber h-[80px] rounded-2xl bg-[#FFD21E] text-[#111411] flex flex-col items-center justify-center leading-tight"
+            >
+              <span class="flex items-center gap-1.5 text-[25px] font-black">
+                ${speakerSVG('w-7 h-7')}
+                <span>重聽</span>
+              </span>
+              <span class="text-[16px] font-black">${state.lang === 'nan' ? '再講一擺' : '再念一次'}</span>
+            </button>
+
+            <button
+              type="button"
+              data-go-home="1"
+              class="tactile-btn-red h-[80px] rounded-2xl bg-white text-[#A41111] flex flex-col items-center justify-center leading-tight"
+            >
+              <span class="flex items-center gap-1 text-[24px] font-black">
+                <svg class="w-7 h-7 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+                <span>選別項</span>
+              </span>
+              <span class="text-[16px] font-black text-[#111411]">看全部圖</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // 推車把手 A5 雙面防水圖卡預覽（同步更新為大字版與華臺雙語文案）
+    function renderCarCardMockupHTML() {
+      const okItems = ITEMS_DATA.filter(i => i.status === 'ok');
+      const noItems = ITEMS_DATA.filter(i => i.status !== 'ok');
+
+      let qrCells = '';
+      for (let r = 0; r < 15; r++) {
+        for (let c = 0; c < 15; c++) {
+          if ((r < 4 && c < 4) || (r < 4 && c >= 11) || (r >= 11 && c < 4)) continue;
+          if (((r * 7 + c * 13 + r * c) % 3 === 0) || ((r + c * 3) % 5 === 0)) {
+            qrCells += `<rect x="${12 + c * 6}" y="${12 + r * 6}" width="5.2" height="5.2" rx="0.6" fill="#111411"/>`;
+          }
+        }
+      }
+
+      return `
+        <div class="flex flex-col items-center gap-4 w-full max-w-[820px] p-2">
+          <div class="text-center">
+            <h2 class="text-xl font-black text-ink">A5（148 × 210 mm）推車把手雙面防水大字圖卡</h2>
+            <p class="text-xs font-bold text-stone-600 mt-1">免語言視覺優先；背面 80mm 大條碼支援路人／志工掃碼代播國語、臺語語音</p>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 w-full justify-items-center">
+            <!-- 正面 -->
+            <div class="w-[330px] h-[468px] rounded-2xl bg-[#FFFDF7] border-[4px] border-[#111411] shadow-2xl p-3 flex flex-col justify-between">
+              <div class="flex justify-center gap-20">
+                <span class="w-4 h-4 rounded-full bg-stone-300 border-2 border-[#111411] inline-block"></span>
+                <span class="w-4 h-4 rounded-full bg-stone-300 border-2 border-[#111411] inline-block"></span>
+              </div>
+              <div class="text-center">
+                <span class="rounded-full bg-[#111411] text-white px-3.5 py-0.5 text-sm font-black">正面・免掃碼大字看</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5 my-1">
+                ${okItems.map(it => {
+                  const pr = priceTable[it.id];
+                  const money = Math.round(pr.unitPrice * pr.bagWeight);
+                  return `
+                    <div class="rounded-2xl border-[3px] border-[#0B5D2B] bg-white p-2 text-center flex flex-col items-center">
+                      <div class="text-[15px] font-black text-[#0B5D2B] leading-none mb-1">○ ${it.name}</div>
+                      <div class="w-20 h-14">${renderItemVisual(it)}</div>
+                      <div class="text-[20px] font-black text-[#111411] leading-none mt-1">${money}元</div>
+                      <div class="flex items-center justify-center gap-0.5 mt-1">${renderMiniCoinGroup(money, 0.36)}</div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+              <div class="rounded-2xl bg-[#FDECEC] border-[3px] border-[#A41111] p-2">
+                <div class="text-[14px] font-black text-[#A41111] text-center mb-1">✕ 多數不收・別白載</div>
+                <div class="grid grid-cols-4 gap-1">
+                  ${noItems.map(it => `
+                    <div class="bg-white rounded-xl p-1 border-2 border-[#A41111] flex flex-col items-center">
+                      <div class="w-11 h-8">${renderItemVisual(it)}</div>
+                      <span class="text-[11px] font-black text-[#111411] leading-tight text-center mt-0.5">${it.name.replace('薄', '')}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="text-[11px] text-center font-black text-stone-700">參考價，實際以現場秤重為準</div>
+            </div>
+
+            <!-- 背面 -->
+            <div class="w-[330px] h-[468px] rounded-2xl bg-[#FFD21E] border-[4px] border-[#111411] shadow-2xl p-4 flex flex-col items-center justify-between text-center">
+              <div class="flex justify-center gap-20">
+                <span class="w-4 h-4 rounded-full bg-amber-900/30 border-2 border-[#111411] inline-block"></span>
+                <span class="w-4 h-4 rounded-full bg-amber-900/30 border-2 border-[#111411] inline-block"></span>
+              </div>
+              <div>
+                <span class="rounded-full bg-[#111411] text-white px-3.5 py-0.5 text-sm font-black">背面・80mm 超大條碼</span>
+                <h3 class="text-[28px] font-black text-[#111411] leading-tight mt-2">幫他掃一下<br/>手機會講價錢</h3>
+                <p class="text-[17px] font-black text-[#111411] mt-1">支援 國語・臺語（可擴充客語／越南語）</p>
+              </div>
+              <div class="rounded-2xl bg-white p-3 border-[4px] border-[#111411] shadow-lg">
+                <svg width="168" height="168" viewBox="0 0 114 114" role="img" aria-label="示意條碼">
+                  <rect width="114" height="114" fill="#FFFFFF"/>
+                  <rect x="12" y="12" width="24" height="24" fill="none" stroke="#111411" stroke-width="5"/>
+                  <rect x="19" y="19" width="10" height="10" fill="#111411"/>
+                  <rect x="78" y="12" width="24" height="24" fill="none" stroke="#111411" stroke-width="5"/>
+                  <rect x="85" y="19" width="10" height="10" fill="#111411"/>
+                  <rect x="12" y="78" width="24" height="24" fill="none" stroke="#111411" stroke-width="5"/>
+                  <rect x="19" y="85" width="10" height="10" fill="#111411"/>
+                  ${qrCells}
+                </svg>
+              </div>
+              <div class="rounded-xl bg-[#111411] text-[#FFE600] px-3 py-2 text-[15px] font-black w-full">
+                免裝 App・不用登入・斷網可看圖
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * 7. 主渲染調度器（套用視力模糊濾鏡與高對比主題類別）
+     *************************************************************************/
+    function renderStage() {
+      const stage = document.getElementById('stage-content');
+      const hcCls = state.highContrastDark ? 'hc-dark' : '';
+      const frameShadow = state.frameStyle === 'dark' ? 'phone-shadow-dark' : 'phone-shadow-flat';
+      const blurStyle = state.blurLevel > 0 ? `filter: blur(${state.blurLevel}px);` : '';
+
+      if (state.mode === 'card') {
+        stage.innerHTML = `<div class="vision-sim-wrap" style="${blurStyle}">${renderCarCardMockupHTML()}</div>`;
+        bindStageEvents();
+        return;
+      }
+
+      if (state.mode === 'dual') {
+        stage.innerHTML = `
+          <div class="dual-stage">
+            <div class="flex flex-col items-center gap-2">
+              <div class="phone-frame ${frameShadow} ${hcCls}">
+                <div class="vision-sim-wrap flex flex-col h-full w-full" style="${blurStyle}">
+                  ${renderHomeScreenHTML(true)}
+                </div>
+              </div>
+              <span class="text-xs font-black text-stone-700">圖左：首頁大圖示（點選同步換右頁）</span>
+            </div>
+            <div class="flex flex-col items-center gap-2">
+              <div class="phone-frame ${frameShadow} ${hcCls}">
+                <div class="vision-sim-wrap flex flex-col h-full w-full" style="${blurStyle}">
+                  ${renderDetailScreenHTML(state.selectedItemId, false)}
+                </div>
+              </div>
+              <span class="text-xs font-black text-stone-700">圖右：內頁實例（${(ITEMS_DATA.find(x => x.id === state.selectedItemId) || {}).name}）</span>
+            </div>
+          </div>
+        `;
+        bindStageEvents();
+        refreshCaptionUI();
+        return;
+      }
+
+      const isDesktop = window.innerWidth >= 1024;
+      const content = state.currentView === 'home'
+        ? renderHomeScreenHTML(false)
+        : renderDetailScreenHTML(state.selectedItemId, false);
+
+      if (isDesktop) {
+        stage.innerHTML = `
+          <div class="phone-frame ${frameShadow} ${hcCls}">
+            <div class="vision-sim-wrap flex flex-col h-full w-full" style="${blurStyle}">
+              ${content}
+            </div>
+          </div>`;
+      } else {
+        stage.innerHTML = `
+          <div class="app-viewport ${hcCls}">
+            <div class="vision-sim-wrap flex flex-col flex-1 w-full" style="${blurStyle}">
+              ${content}
+            </div>
+          </div>`;
+      }
+      bindStageEvents();
+      refreshCaptionUI();
+    }
+
+    function bindStageEvents() {
+      // 語言切換大按鈕（切換立刻播報「講國語，點這邊 / 講臺語，點遮」讓不識字者確認）
+      document.querySelectorAll('.lang-switch-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const lang = btn.getAttribute('data-set-lang');
+          state.lang = lang;
+          state.adminPack = lang;
+          triggerHaptic('tap');
+          renderStage();
+          renderAudioList();
+          playClip('sys_01', { earcon: 'tap' });
+          showToast(`已切換：${AUDIO_PACKS[lang].label}（${AUDIO_PACKS[lang].switchGreet}）`);
+        });
+      });
+
+      // 慢速播報切換
+      document.querySelectorAll('.slow-toggle-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.slowMode = !state.slowMode;
+          triggerHaptic('tap');
+          renderStage();
+          showToast(state.slowMode ? '已開啟慢速播報（0.78×）' : '已恢復正常語速');
+        });
+      });
+
+      // 2×2 特大模式分頁切換（有收 / 不收）
+      document.querySelectorAll('.group-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.gridGroup = btn.getAttribute('data-group');
+          triggerHaptic('tap');
+          playEarcon(state.gridGroup === 'ok' ? 'ok' : 'no');
+          renderStage();
+        });
+      });
+
+      // 首頁大圖卡點擊
+      document.querySelectorAll('.item-card-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-item-id');
+          const item = ITEMS_DATA.find(x => x.id === id);
+          if (!item) return;
+          state.selectedItemId = id;
+          state.petBagMultiplier = 1;
+          if (state.mode === 'single') state.currentView = 'detail';
+          renderStage();
+          renderQuickJumpGrid();
+
+          playClip(item.audioId, {
+            earcon: item.status === 'ok' ? 'ok' : 'warn',
+            haptic: item.status === 'ok' ? 'ok' : 'no',
+            onEnded: () => {
+              if (item.status === 'ok') {
+                state.chainTimer = setTimeout(() => {
+                  if (state.currentView === 'detail' || state.mode === 'dual') playClip('sys_02');
+                }, 450);
+              }
+            }
+          });
+        });
+      });
+
+      // 任何播報按鈕（聽說明、重聽、現場秤重）
+      document.querySelectorAll('[data-play-clip]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          playClip(btn.getAttribute('data-play-clip'), { earcon: 'tap' });
+        });
+      });
+
+      // 回去選別項
+      document.querySelectorAll('[data-go-home]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          stopAudio();
+          triggerHaptic('tap');
+          playEarcon('tap');
+          state.currentView = 'home';
+          renderStage();
+          renderQuickJumpGrid();
+        });
+      });
+
+      // 寶特瓶 1袋 / 2袋
+      document.querySelectorAll('.pet-mult-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.petBagMultiplier = Number(btn.getAttribute('data-pet-mult')) || 1;
+          triggerHaptic('tap');
+          playEarcon('tap');
+          renderStage();
+        });
+      });
+
+      // 手機協助抽屜
+      document.querySelectorAll('.open-mobile-drawer').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('mobile-drawer').classList.remove('hidden');
+        });
+      });
+    }
+
+    /*************************************************************************
+     * 8. 右側評審工具面板渲染
+     *************************************************************************/
+    function syncSimButtonsUI() {
+      const g = document.getElementById('lbl-grid-mode');
+      const t = document.getElementById('lbl-theme-mode');
+      const f = document.getElementById('lbl-font-scale');
+      const n = document.getElementById('lbl-judge-note');
+      if (g) g.textContent = state.gridMode === '2x4' ? '標準 2×4 全覽' : '特大 2×2 分頁';
+      if (t) t.textContent = state.highContrastDark ? '純黑黃字（白內障）' : '米白高對比';
+      if (f) f.textContent = state.jumboFont ? '超大（112%）' : '特大（預設 100%）';
+      if (n) n.textContent = state.showJudgeNote ? '開啟（展示來源）' : '關閉（長者純淨）';
+      const mg = document.getElementById('m-btn-grid');
+      const mt = document.getElementById('m-btn-theme');
+      if (mg) mg.textContent = state.gridMode === '2x4' ? '首頁改為：特大 2×2 分頁' : '首頁改為：標準 2×4 全覽';
+      if (mt) mt.textContent = state.highContrastDark ? '切換回：米白高對比' : '切換：純黑黃字高對比';
+    }
+
+    function renderQuickJumpGrid() {
+      const box = document.getElementById('quick-jump-grid');
+      if (!box) return;
+      const homeOn = state.mode === 'single' && state.currentView === 'home';
+      box.innerHTML = `
+        <button type="button" data-jump="home" class="col-span-2 rounded-xl border-2 px-3 py-2 text-xs font-black ${homeOn ? 'bg-ink text-white border-ink' : 'bg-stone-50 border-stone-300 text-ink'}">
+          首頁：大圖示總覽
+        </button>
+        ${ITEMS_DATA.map(it => {
+          const active = (state.mode === 'dual' || state.currentView === 'detail') && state.selectedItemId === it.id;
+          const dot = it.status === 'ok' ? 'bg-ok-green' : it.status === 'warn' ? 'bg-amber-500' : 'bg-no-red';
+          return `
+            <button type="button" data-jump="${it.id}" class="rounded-xl border-2 px-2 py-1.5 text-xs font-bold flex items-center gap-1.5 ${active ? 'bg-emerald-50 border-ok-green text-ink' : 'bg-white border-stone-200 text-stone-700'}">
+              <span class="w-2.5 h-2.5 rounded-full ${dot}"></span>
+              <span class="truncate">${it.name}</span>
+            </button>`;
+        }).join('')}
+      `;
+      box.querySelectorAll('[data-jump]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = btn.getAttribute('data-jump');
+          if (t === 'home') {
+            stopAudio();
+            if (state.mode === 'card') state.mode = 'single';
+            state.currentView = 'home';
+          } else {
+            state.selectedItemId = t;
+            if (state.mode === 'card') state.mode = 'single';
+            if (state.mode === 'single') state.currentView = 'detail';
+          }
+          renderStage();
+          renderQuickJumpGrid();
+        });
+      });
+    }
+
+    function renderAudioList() {
+      const box = document.getElementById('audio-list-container');
+      if (!box) return;
+      document.querySelectorAll('.pack-btn').forEach(b => {
+        const isMe = b.getAttribute('data-pack') === state.adminPack;
+        b.className = `pack-btn rounded-md px-2.5 py-1 ${isMe ? (state.adminPack === 'zh' ? 'bg-lang-zh text-white' : 'bg-lang-nan text-white') : 'text-stone-600'}`;
+      });
+      const pack = AUDIO_PACKS[state.adminPack];
+      box.innerHTML = Object.entries(pack.clips).map(([cid, c]) => {
+        const mapKey = `${state.adminPack}:${cid}`;
+        const hasCustom = !!state.customAudioUrls[mapKey];
+        return `
+          <div class="rounded-xl border border-stone-200 bg-stone-50 p-2">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <code class="text-[10px] font-bold bg-white border border-stone-200 rounded px-1.5 py-0.5">${pack.folder}/${cid}.mp3</code>
+              <div class="flex items-center gap-1">
+                <button type="button" data-adm-play="${cid}" class="rounded bg-[#FFD21E] px-2 py-0.5 text-[10px] font-black text-ink">播報</button>
+                <label class="cursor-pointer rounded border border-stone-300 bg-white px-2 py-0.5 text-[10px] font-bold">
+                  ${hasCustom ? '已掛' : '掛檔'}
+                  <input type="file" accept="audio/*" data-adm-up="${cid}" class="hidden" />
+                </label>
+              </div>
+            </div>
+            <p class="text-[11px] font-bold text-ink leading-snug">${c.text}</p>
+          </div>`;
+      }).join('');
+
+      box.querySelectorAll('[data-adm-play]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.lang = state.adminPack;
+          renderStage();
+          playClip(btn.getAttribute('data-adm-play'));
+        });
+      });
+      box.querySelectorAll('[data-adm-up]').forEach(inp => {
+        inp.addEventListener('change', (ev) => {
+          const cid = inp.getAttribute('data-adm-up');
+          const file = ev.target.files && ev.target.files[0];
+          if (!file) return;
+          const mapKey = `${state.adminPack}:${cid}`;
+          if (state.customAudioUrls[mapKey]) URL.revokeObjectURL(state.customAudioUrls[mapKey]);
+          state.customAudioUrls[mapKey] = URL.createObjectURL(file);
+          updateAudioBadge(true);
+          renderAudioList();
+          showToast(`已暫掛 ${AUDIO_PACKS[state.adminPack].folder}/${cid}.mp3`);
+        });
+      });
+    }
+
+    function renderPriceEditor() {
+      const rows = document.getElementById('price-editor-rows');
+      const pre = document.getElementById('json-preview');
+      if (!rows || !pre) return;
+      rows.innerHTML = ['cardboard', 'pet', 'iron', 'alu'].map(k => {
+        const it = ITEMS_DATA.find(x => x.id === k);
+        const cfg = priceTable[k];
+        return `
+          <div class="rounded-xl border border-stone-200 bg-stone-50 p-2 text-xs">
+            <div class="flex justify-between font-black mb-1">
+              <span>${it.fullName}</span>
+              <span class="text-ok-green tabular-nums">≈ ${Math.round(cfg.unitPrice * cfg.bagWeight)} 元</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex items-center justify-between bg-white rounded border border-stone-200 px-2 py-1">
+                <span class="text-[10px] text-stone-500">元/kg</span>
+                <input type="number" step="0.1" min="0" value="${cfg.unitPrice}" data-pk="${k}" data-pf="unitPrice" class="w-12 text-right font-bold outline-none tabular-nums" />
+              </label>
+              <label class="flex items-center justify-between bg-white rounded border border-stone-200 px-2 py-1">
+                <span class="text-[10px] text-stone-500">袋kg</span>
+                <input type="number" step="0.5" min="0.5" value="${cfg.bagWeight}" data-pk="${k}" data-pf="bagWeight" class="w-12 text-right font-bold outline-none tabular-nums" />
+              </label>
+            </div>
+          </div>`;
+      }).join('');
+      pre.textContent = JSON.stringify(priceTable, null, 2);
+
+      rows.querySelectorAll('input').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const k = inp.getAttribute('data-pk');
+          const f = inp.getAttribute('data-pf');
+          priceTable[k][f] = Math.max(0, parseFloat(inp.value) || 0);
+          savePriceTable();
+          pre.textContent = JSON.stringify(priceTable, null, 2);
+          const span = inp.closest('.rounded-xl').querySelector('.text-ok-green');
+          if (span) span.textContent = `≈ ${Math.round(priceTable[k].unitPrice * priceTable[k].bagWeight)} 元`;
+          renderStage();
+        });
+      });
+    }
+
+    /*************************************************************************
+     * 9. 輔助工具（無 alert、iframe 相容剪貼簿）
+     *************************************************************************/
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const txt = document.getElementById('toast-text');
+      if (!box || !txt) return;
+      txt.textContent = msg;
+      box.classList.remove('opacity-0');
+      box.classList.add('opacity-100');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.remove('opacity-100');
+        box.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function copySafe(text, okMsg) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(okMsg);
+      } catch (e) {
+        showToast('請手動選取複製內容');
+      }
+    }
+
+    /*************************************************************************
+     * 10. 控制面板初始化
+     *************************************************************************/
+    function initControls() {
+      // 視力退化模糊滑桿
+      const blurSlider = document.getElementById('blur-slider');
+      const blurLabel = document.getElementById('blur-label');
+      if (blurSlider) {
+        blurSlider.addEventListener('input', () => {
+          state.blurLevel = parseFloat(blurSlider.value) || 0;
+          if (blurLabel) {
+            blurLabel.textContent = state.blurLevel === 0
+              ? '清楚（0px）'
+              : state.blurLevel < 3
+                ? `老花／輕度（${state.blurLevel}px）`
+                : `重度退化（${state.blurLevel}px）`;
+          }
+          document.querySelectorAll('.vision-sim-wrap').forEach(el => {
+            el.style.filter = state.blurLevel > 0 ? `blur(${state.blurLevel}px)` : '';
+          });
+        });
+      }
+
+      // 排版 / 高對比 / 字級 / 審查標
+      document.getElementById('btn-grid-mode')?.addEventListener('click', () => {
+        state.gridMode = state.gridMode === '2x4' ? '2x2' : '2x4';
+        syncSimButtonsUI(); renderStage();
+      });
+      document.getElementById('btn-theme-mode')?.addEventListener('click', () => {
+        state.highContrastDark = !state.highContrastDark;
+        syncSimButtonsUI(); renderStage();
+      });
+      document.getElementById('btn-font-scale')?.addEventListener('click', () => {
+        state.jumboFont = !state.jumboFont;
+        syncSimButtonsUI(); renderStage();
+      });
+      document.getElementById('btn-judge-note')?.addEventListener('click', () => {
+        state.showJudgeNote = !state.showJudgeNote;
+        syncSimButtonsUI(); renderStage();
+      });
+
+      // 模式切換（單機 / 雙機 / A5 圖卡）
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.mode = btn.getAttribute('data-mode');
+          document.querySelectorAll('.mode-btn').forEach(b => {
+            b.className = `mode-btn rounded-lg px-3 py-1.5 ${b === btn ? 'bg-white text-ink shadow-sm' : 'text-stone-600 hover:text-ink'}`;
+          });
+          stopAudio(); renderStage(); renderQuickJumpGrid();
+        });
+      });
+
+      // 外框切換
+      const frameBtn = document.getElementById('toggle-frame-style');
+      frameBtn?.addEventListener('click', () => {
+        state.frameStyle = state.frameStyle === 'dark' ? 'flat' : 'dark';
+        frameBtn.textContent = state.frameStyle === 'dark' ? '外框：黑框實機' : '外框：平邊海報框';
+        renderStage();
+      });
+
+      // 純淨截圖模式
+      const setShot = on => {
+        document.body.classList.toggle('screenshot-mode', on);
+        if (on) showToast('已進入純淨截圖模式，按 Esc 退出');
+      };
+      document.getElementById('enter-screenshot-btn')?.addEventListener('click', () => setShot(true));
+      document.getElementById('exit-screenshot-btn')?.addEventListener('click', () => setShot(false));
+
+      // 右側頁籤
+      document.querySelectorAll('.panel-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          const target = tab.getAttribute('data-tab');
+          document.querySelectorAll('.panel-tab').forEach(t => {
+            const on = t === tab;
+            t.classList.toggle('border-ok-green', on);
+            t.classList.toggle('text-ok-green', on);
+            t.classList.toggle('border-transparent', !on);
+            t.classList.toggle('text-stone-500', !on);
+          });
+          document.querySelectorAll('.panel-tab-content').forEach(c => c.classList.add('hidden'));
+          document.getElementById(`tab-${target}`)?.classList.remove('hidden');
+        });
+      });
+
+      // 語系包頁籤
+      document.querySelectorAll('.pack-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          state.adminPack = b.getAttribute('data-pack');
+          renderAudioList();
+        });
+      });
+
+      // 選項核取
+      document.getElementById('opt-earcon')?.addEventListener('change', e => state.enableEarcon = e.target.checked);
+      document.getElementById('opt-tts')?.addEventListener('change', e => state.enableTTS = e.target.checked);
+
+      // 複製與還原
+      document.getElementById('copy-audio-paths-btn')?.addEventListener('click', () => {
+        const pack = AUDIO_PACKS[state.adminPack];
+        const lines = Object.entries(pack.clips).map(([cid, c]) => `${pack.folder}/${cid}.mp3\t(${c.duration}s)\t${c.text}`).join('\n');
+        copySafe(lines, `已複製 ${pack.label} 12 支讀稿表`);
+      });
+      document.getElementById('copy-json-btn')?.addEventListener('click', () => copySafe(JSON.stringify(priceTable, null, 2), '已複製單價 JSON'));
+      document.getElementById('reset-prices-btn')?.addEventListener('click', () => {
+        priceTable = JSON.parse(JSON.stringify(DEFAULT_PRICE_TABLE));
+        savePriceTable(); renderPriceEditor(); renderStage();
+        showToast('已還原預設基準');
+      });
+
+      // 手機版抽屜
+      document.getElementById('close-mobile-drawer')?.addEventListener('click', () => document.getElementById('mobile-drawer').classList.add('hidden'));
+      document.getElementById('m-btn-grid')?.addEventListener('click', () => {
+        state.gridMode = state.gridMode === '2x4' ? '2x2' : '2x4';
+        syncSimButtonsUI(); renderStage();
+      });
+      document.getElementById('m-btn-theme')?.addEventListener('click', () => {
+        state.highContrastDark = !state.highContrastDark;
+        syncSimButtonsUI(); renderStage();
+      });
+      document.getElementById('m-btn-card')?.addEventListener('click', () => {
+        document.getElementById('mobile-drawer').classList.add('hidden');
+        state.mode = state.mode === 'card' ? 'single' : 'card';
+        renderStage();
+      });
+      document.getElementById('m-opt-tts')?.addEventListener('change', e => state.enableTTS = e.target.checked);
+      document.getElementById('m-opt-note')?.addEventListener('change', e => {
+        state.showJudgeNote = e.target.checked;
+        syncSimButtonsUI(); renderStage();
+      });
+
+      // 鍵盤操作
+      window.addEventListener('keydown', e => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        if (e.key === 'Escape') {
+          if (document.body.classList.contains('screenshot-mode')) setShot(false);
+          else if (state.currentView === 'detail' && state.mode === 'single') {
+            stopAudio(); state.currentView = 'home'; renderStage(); renderQuickJumpGrid();
+          }
+        }
+      });
+
+      let rz = null;
+      window.addEventListener('resize', () => {
+        if (rz) clearTimeout(rz);
+        rz = setTimeout(renderStage, 120);
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initControls();
+      syncSimButtonsUI();
+      renderStage();
+      renderQuickJumpGrid();
+      renderAudioList();
+      renderPriceEditor();
+    });
+  </script>
+</body>
+</html>
